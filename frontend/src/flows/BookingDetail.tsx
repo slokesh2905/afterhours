@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { EventItem, Session } from '../types'
 import { ApiError, errorMessage, request, type Booking } from './api'
 import { canBook, money, showTime } from './tickets'
+import { CalendarLink } from './CalendarLink'
 
 type Props = {
   event: EventItem; session: Session | null; onRefresh: () => void;
@@ -46,6 +47,7 @@ export function BookingDetail({ event, session, onRefresh, onAuth, onBookings, q
       <span className="af-kicker">Booking #{String(ticket.id).padStart(5, '0')}</span>
       <h3>{ticket.event.name}</h3><p>{showTime(ticket.event.starts_at)}<br />{ticket.event.venue}</p>
       <div className="af-total"><span>{ticket.tickets} {ticket.tickets === 1 ? 'ticket' : 'tickets'}</span><b>{money(ticket.total_price_paise)}</b></div>
+      <CalendarLink booking={ticket} />
     </div>
     <button className="af-primary" onClick={onBookings}>View my bookings</button>
   </section>

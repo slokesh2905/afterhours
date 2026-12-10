@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Session } from '../types'
 import { errorMessage, request, type Booking } from './api'
 import { canCancel, money, showTime } from './tickets'
+import { CalendarLink } from './CalendarLink'
 
 export function Bookings({ session, onRefresh, onClose }: { session: Session; onRefresh: () => void; onClose: () => void }) {
   const [items, setItems] = useState<Booking[]>([])
@@ -54,6 +55,7 @@ export function Bookings({ session, onRefresh, onClose }: { session: Session; on
       <div className="af-ticket-top"><span className="af-kicker">Booking #{String(item.id).padStart(5, '0')}</span>
         <span className={'af-status ' + item.status}>{item.status}</span></div>
       <h3>{item.event.name}</h3><p>{showTime(item.event.starts_at)}<br />{item.event.venue}</p>
+      <CalendarLink booking={item} />
       <div className="af-ticket-bottom"><div><strong>{item.tickets} × {money(item.unit_price_paise)}</strong>
         <small>Total {money(item.total_price_paise)}</small></div>
         {canCancel(item) && confirmId !== item.id && <button className="af-secondary" disabled={busyId !== null}
