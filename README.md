@@ -15,7 +15,7 @@ docker compose up --build -d
 
 Open [the event guide](http://localhost:8173) or [interactive API documentation](http://localhost:8173/docs). Compose runs the compiled SPA and API on the same origin and stores PostgreSQL data in a named volume. The first start seeds seven events. Re-running the seed preserves existing inventory and bookings.
 
-Select **Book tickets**, create an account, choose two tickets, and confirm. Open **My bookings**, cancel the booking, and check the available seats again. The checkout records a reservation. It does not collect a payment.
+Select **Book tickets**, create an account, choose two tickets, and confirm. Download the calendar entry from the confirmation, open **My bookings**, cancel the booking, and check the available seats again. The checkout records a reservation. It does not collect a payment.
 
 To create a local administrator, run the following command and enter a password at the prompt. Sign in with the new address and open **Manage events** in the account menu.
 
