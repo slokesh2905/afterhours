@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field,
@@ -76,3 +76,19 @@ class EventView(BaseModel):
 
 class AddSeats(Input):
     seats: Quantity
+
+
+class Reserve(Input):
+    tickets: Quantity
+
+
+class BookingView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    user_id: int
+    event: EventView
+    tickets: int
+    unit_price_paise: int
+    total_price_paise: int
+    booked_at: UtcOutput
+    status: Literal["confirmed", "cancelled"]

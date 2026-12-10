@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from sqlalchemy import create_engine, event
 
-from . import auth, events
+from . import auth, bookings, events
 from .models import Base
 
 
@@ -33,6 +33,7 @@ def create_app(database_url: str | None = None):
     api.state.engine = engine
     api.include_router(auth.router)
     api.include_router(events.router)
+    api.include_router(bookings.router)
     return api
 
 

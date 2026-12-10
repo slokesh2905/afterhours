@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -43,3 +43,21 @@ class Event(Base):
     seats_available: Mapped[int] = mapped_column(BigInteger)
     image_url: Mapped[str] = mapped_column(String(2048), default="")
     description: Mapped[str] = mapped_column(Text, default="")
+
+
+class Booking(Base):
+    __tablename__ = "bookings"
+    __table_args__ = (
+        CheckConstraint("tickets > 0"),
+        CheckConstraint("status IN ('confirmed', 'cancelled')"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id"), index=True)
+    event: Mapped[Event] = relationship()
+    tickets: Mapped[int]
+    unit_price_paise: Mapped[int] = mapped_column(BigInteger)
+    total_price_paise: Mapped[int] = mapped_column(BigInteger)
+    booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(16), default="confirmed")
