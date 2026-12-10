@@ -23,3 +23,5 @@ Application statement coverage for the API on SQLite was 97%, excluding test cod
 * A guest chooses two tickets, creates an account during checkout, confirms the booking and downloads its calendar entry. Cancellation removes the calendar action. The browser run also signs in as an admin and exercises create, update, add seats and delete.
 
 The [README](../README.md) contains the commands to repeat these checks and run the app.
+
+The Docker Compose build also completed from its npm lockfile. The packaged FastAPI server returned HTTP 200 for the homepage on port 8173 and returned all seven seeded events from its PostgreSQL 17 database after a container recreation.

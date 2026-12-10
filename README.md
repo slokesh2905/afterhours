@@ -109,3 +109,14 @@ AI accelerated the first implementation and made it practical to exercise severa
 ## Credits
 
 The brand, fictional programme, interface and event copy were created for this kata. Product references were [District](https://www.district.in/), [BookMyShow Bengaluru](https://in.bookmyshow.com/explore/home/bengaluru) and [Paytm](https://paytm.com/). Source links for locally bundled event photographs appear in [photography credits](docs/photography.md). The frontend includes Barlow Condensed, DM Sans and Lucide icons.
+
+## Private bundle submission
+
+Add the complete original development chat export(s) under `prompts/` and commit them before preparing the final bundle. Replace `YOUR-FULL-NAME` with the name used on the application. Run from the project root.
+
+```sh
+git add prompts
+git commit -m "docs: include original assessment chat history" -m "Co-authored-by: Codex <AI@users.noreply.github.com>"
+git bundle create ../YOUR-FULL-NAME.bundle --all
+git bundle verify ../YOUR-FULL-NAME.bundle
+```
