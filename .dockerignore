@@ -1,0 +1,9 @@
+.git
+prompts/
+docs/
+**/__pycache__/
+**/*.db*
+**/node_modules/
+**/dist/
+.venv/
+.env
