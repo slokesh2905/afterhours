@@ -11,6 +11,7 @@ type Props = {
 export function BookingDetail({ event, session, onRefresh, onAuth, onBookings, quantity, setQuantity }: Props) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [unknownResult, setUnknownResult] = useState(false)
   const [ticket, setTicket] = useState<Booking | null>(null)
   const count = Math.min(quantity, Math.max(event.seats_available, 1))
   const open = canBook(event)
@@ -27,7 +28,10 @@ export function BookingDetail({ event, session, onRefresh, onAuth, onBookings, q
       setTicket(confirmed)
       onRefresh()
     } catch (err) {
-      setError(errorMessage(err))
+      if (!(err instanceof ApiError) || err.status >= 500) {
+        setUnknownResult(true)
+        setError('The service could not confirm the result. Check My bookings before trying again.')
+      } else setError(errorMessage(err))
       if (err instanceof ApiError && [404, 409, 422].includes(err.status)) onRefresh()
     } finally {
       setBusy(false)
@@ -64,9 +68,10 @@ export function BookingDetail({ event, session, onRefresh, onAuth, onBookings, q
       <p className="af-stock">{event.seats_available} {event.seats_available === 1 ? 'ticket' : 'tickets'} available</p>
       <div className="af-total"><span>Total</span><strong>{money(count * event.price_paise)}</strong></div>
       {error && <p role="alert" className="af-error">{error}</p>}
+      {unknownResult ? <button className="af-primary" onClick={onBookings}>Check my bookings</button> :
       <button className="af-primary" disabled={busy || !open} onClick={book}>
         {busy ? 'Confirming…' : !open ? Date.parse(event.starts_at) <= Date.now() ? 'Event has started' : 'Sold out' : session ? 'Confirm booking' : 'Sign in to book'}
-      </button>
+      </button>}
     </section>
   </>
 }

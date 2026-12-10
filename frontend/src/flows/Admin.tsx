@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { EventItem, Session } from '../types'
 import { errorMessage, request } from './api'
-import { datetimeInBengaluru, fromBengaluruTime, money, rupeesToPaise, showTime } from './tickets'
+import { changedDetails, datetimeInBengaluru, fromBengaluruTime, money, rupeesToPaise, showTime } from './tickets'
 
 type Editor = { kind: 'new' } | { kind: 'edit' | 'seats' | 'delete'; event: EventItem }
 const art = ['music', 'art', 'food', 'comedy', 'sport', 'theatre', 'hero'].map(name => '/images/' + name + '.jpg')
@@ -54,10 +54,16 @@ export function Admin({ session, onRefresh }: { session: Session; onRefresh: () 
           image_url: value('image_url'), description: value('description'),
           ...(editor.kind === 'new' ? { seats_available: Number(value('seats')) } : {}),
         }
-        await request(editor.kind === 'new' ? '/events' : '/events/' + editor.event.id, {
-          method: editor.kind === 'new' ? 'POST' : 'PUT', token, data,
-        })
-        setNotice(editor.kind === 'new' ? 'Event created.' : 'Event updated.')
+        if (editor.kind === 'new') {
+          await request('/events', { method: 'POST', token, data })
+          setNotice('Event created.')
+        } else {
+          const changes = changedDetails(editor.event, data)
+          if (Object.keys(changes).length) {
+            await request('/events/' + editor.event.id, { method: 'PUT', token, data: changes })
+            setNotice('Event updated.')
+          } else setNotice('No changes to save.')
+        }
       }
       setEditor(null)
       setRevision(n => n + 1)
@@ -81,13 +87,14 @@ export function Admin({ session, onRefresh }: { session: Session; onRefresh: () 
           <label>Unique event code<input name="code" defaultValue={selected?.code} required maxLength={40} /></label>
           <label>Category<input name="category" list="af-categories" defaultValue={selected?.category} required maxLength={60} /></label>
         </div>
-        <datalist id="af-categories">{Array.from(new Set(['Music', 'Comedy', 'Art', 'Food', 'Sports', 'Theatre', ...events.map(i => i.category)])).map(i => <option key={i}>{i}</option>)}</datalist>
+        <datalist id="af-categories">{Array.from(new Set(['Music', 'Comedy', 'Art', 'Food', 'Sport', 'Theatre', ...events.map(i => i.category)])).map(i => <option key={i}>{i}</option>)}</datalist>
         <label>Venue<input name="venue" defaultValue={selected?.venue} required maxLength={160} /></label>
         <label>Start date and time (Bengaluru, IST)<input type="datetime-local" name="starts_at" defaultValue={selected ? datetimeInBengaluru(selected.starts_at) : ''} required /></label>
         <div className="af-pair"><label>Price per ticket (₹)<input type="number" min="0" step="0.01" name="price" defaultValue={selected ? selected.price_paise / 100 : ''} required /></label>
           {editor.kind === 'new' && <label>Seats available<input type="number" min="0" step="1" name="seats" required /></label>}
         </div>
-        <label>Event image<select name="image_url" defaultValue={selected?.image_url || art[0]}>
+        <label>Event image<select name="image_url" defaultValue={selected?.image_url ?? art[0]}>
+          <option value="">Category default</option>
           {Array.from(new Set([...(selected?.image_url ? [selected.image_url] : []), ...art])).map(url => <option key={url} value={url}>{url.split('/').at(-1)?.split('.')[0]}</option>)}
         </select></label>
         <label>Description<textarea name="description" defaultValue={selected?.description} rows={3} maxLength={2000} /></label>

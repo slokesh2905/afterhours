@@ -17,6 +17,15 @@ export function fromBengaluruTime(value: string) {
   return new Date(value + '+05:30').toISOString()
 }
 
+export function changedDetails(original: TimedEvent, edited: TimedEvent) {
+  const initialValues = new Map(Object.entries(original))
+  return Object.fromEntries(Object.entries(edited).filter(([key, value]) => {
+    // The form edits showtime to the minute. Preserve the original instant on unrelated edits.
+    if (key === 'starts_at') return datetimeInBengaluru(original.starts_at) !== datetimeInBengaluru(value)
+    return initialValues.get(key) !== value
+  }))
+}
+
 export function rupeesToPaise(value: string) {
   if (!/^\d+(?:\.\d{1,2})?$/.test(value)) {
     throw new Error('Enter a price in rupees with up to two decimal places.')

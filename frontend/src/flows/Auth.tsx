@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Session } from '../types'
 import { errorMessage, request } from './api'
 
@@ -8,6 +8,8 @@ export function Auth({ onSession }: Props) {
   const [register, setRegister] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const pending = useRef<AbortController | null>(null)
+  useEffect(() => () => pending.current?.abort(), [])
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -15,19 +17,21 @@ export function Auth({ onSession }: Props) {
     setError('')
     setBusy(true)
     const values = new FormData(e.currentTarget)
+    const controller = new AbortController()
+    pending.current = controller
     try {
       const session = await request<Session>(register ? '/auth/register' : '/auth/login', {
-        method: 'POST',
+        method: 'POST', signal: controller.signal,
         data: {
           email: String(values.get('email')).trim(), password: values.get('password'),
           ...(register ? { name: String(values.get('name')).trim() } : {}),
         },
       })
-      onSession(session)
+      if (!controller.signal.aborted) onSession(session)
     } catch (err) {
-      setError(errorMessage(err))
+      if (!controller.signal.aborted) setError(errorMessage(err))
     } finally {
-      setBusy(false)
+      if (!controller.signal.aborted) setBusy(false)
     }
   }
 
