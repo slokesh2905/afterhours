@@ -1,5 +1,10 @@
-import pytest
+from datetime import UTC, datetime, timedelta
 
+import pytest
+from sqlalchemy import update
+from sqlalchemy.orm import Session
+
+from backend.models import AccessToken
 
 ACCOUNT = {"name": "Guest", "email": "guest@example.com", "password": "paper-lanterns-27"}
 
@@ -36,3 +41,12 @@ def test_wrong_password_and_unknown_email_have_the_same_error(client):
 @pytest.mark.parametrize("change", [{"role": "admin"}, {"email": "broken"}, {"password": "short"}])
 def test_registration_validates_account_data(client, change):
     assert client.post("/api/auth/register", json={**ACCOUNT, **change}).status_code == 422
+
+
+def test_expired_and_unrecognized_tokens_cannot_access_personal_bookings(client, account):
+    token = account()
+    with Session(client.app.state.engine) as db:
+        db.execute(update(AccessToken).values(expires_at=datetime.now(UTC) - timedelta(minutes=1)))
+        db.commit()
+    assert client.get("/api/bookings/me", headers=token).status_code == 401
+    assert client.get("/api/bookings/me", headers={"Authorization": "Bearer unknown"}).status_code == 401
