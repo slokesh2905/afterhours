@@ -1,0 +1,103 @@
+.af-dialog {
+  --af-border: #d4d5cb;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(510px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #babcb0;
+  border-radius: 18px;
+  background: var(--paper, #f8f8f4);
+  color: var(--ink, #161713);
+  box-shadow: 0 28px 96px #0c0d1440;
+  text-align: left;
+  line-height: 1.42;
+}
+.af-dialog::backdrop { background: rgb(15 17 13 / 64%); backdrop-filter: blur(4px); }
+.af-view-admin, .af-view-bookings { width: min(680px, calc(100vw - 32px)); }
+.af-body { padding: clamp(22px, 4.2vw, 38px); }
+.af-dialog h2, .af-dialog h3, .af-dialog p { margin: 0; }
+.af-dialog h2 {
+  font-family: var(--display, Impact, sans-serif);
+  font-size: clamp(2.1rem, 4vw, 3.25rem);
+  font-weight: 750; line-height: 1; letter-spacing: -.03em;
+  overflow-wrap: anywhere; max-width: calc(100% - 34px);
+}
+.af-dialog h3 { font-size: 1.36rem; font-weight: 740; letter-spacing: -.035em; line-height: 1.18; }
+.af-dialog p { font-size: 1rem; }
+.af-dialog .af-subtitle, .af-dialog .af-location, .af-dialog .af-description { color: #4e5147; margin-top: 10px; }
+.af-location { font-weight: 600; line-height: 1.7; }
+.af-dialog .af-description { line-height: 1.65; }
+.af-kicker { display: block; font-family: ui-monospace, monospace; font-size: .775rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.af-body > .af-kicker { margin-bottom: 8px; }
+.af-close {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  position: absolute; top: 12px; right: 12px; z-index: 1; background: #fff; border: 1px solid var(--af-border); color: #171914; cursor: pointer;
+}
+.af-close:hover { background: var(--accent); }
+.af-form { display: grid; gap: 17px; margin-top: 26px; }
+.af-form label { display: grid; gap: 6px; min-width: 0; font-size: .9rem; font-weight: 640; }
+.af-form input, .af-form select, .af-form textarea {
+  width: 100%; min-width: 0; min-height: 44px; border: 1px solid #aeb2a5; border-radius: 8px;
+  padding: 9px 12px; background: #fff; color: #171914; font: inherit; font-size: 1rem; font-weight: 420;
+}
+.af-form select { appearance: auto; }
+.af-form textarea { resize: vertical; }
+.af-dialog :focus-visible { outline: 3px solid #657900; outline-offset: 3px; }
+.af-form small, .af-count small, .af-ticket-bottom small { display: block; color: #575a50; font-size: .85rem; font-weight: 460; }
+.af-dialog button { font-family: inherit; }
+.af-primary, .af-secondary, .af-danger, .af-delete-link {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 8px; padding: 8px 16px;
+  font-size: .94rem; line-height: 1.3; font-weight: 680; cursor: pointer;
+}
+.af-primary { border: 1px solid #242819; background: var(--accent, #d9ff48); color: #171914; }
+.af-primary:hover { background: #c5ee35; }
+.af-secondary { border: 1px solid #aeb2a5; background: #fff; color: #252721; }
+.af-secondary:hover { background: #eef1e6; }
+.af-danger { border: 1px solid #992e1f; background: #992e1f; color: white; }
+.af-delete-link { color: #992e1f; background: transparent; border: 0; }
+.af-dialog button:disabled { opacity: .48; cursor: default; }
+.af-view-booking .af-body > .af-primary, .af-confirm > .af-primary { width: 100%; margin-top: 14px; }
+.af-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.af-dialog .af-switch { text-align: center; margin-top: 22px; font-size: .9rem; }
+.af-switch button, .af-link { padding: 3px; border: 0; color: #303b0a; background: transparent; font-weight: 680; text-decoration: underline; cursor: pointer; }
+.af-dialog .af-error, .af-dialog .af-notice { border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: .9rem; overflow-wrap: anywhere; }
+.af-error { color: #792116; background: #fff0ea; border: 1px solid #e8b2a5; }
+.af-notice { color: #2b4d15; background: #e9f4d9; border: 1px solid #b8ce99; }
+.af-hero { display: block; width: 100%; height: clamp(130px, 23vh, 200px); object-fit: cover; }
+.af-count, .af-total, .af-ticket-top, .af-ticket-bottom, .af-list-head, .af-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.af-count { border-top: 1px solid var(--af-border); margin-top: 24px; padding-top: 18px; }
+.af-stepper { display: flex; align-items: center; border: 1px solid #aeb2a5; border-radius: 8px; background: #fff; overflow: hidden; }
+.af-stepper button { width: 36px; height: 36px; font-size: 1.18rem; border: 0; background: transparent; cursor: pointer; }
+.af-stepper button:hover:enabled { background: #eef1e6; }
+.af-stepper output { min-width: 26px; text-align: center; font-weight: 700; }
+.af-dialog .af-stock { color: #575a50; font-size: .85rem; margin-top: 5px; }
+.af-total { margin-top: 16px; padding-top: 14px; border-top: 1px dashed #b8bdac; font-size: 1.16rem; }
+.af-check { display: inline-grid; place-items: center; border-radius: 50%; width: 42px; height: 42px; margin-bottom: 16px; background: var(--accent); font-size: 1.4rem; }
+.af-receipt, .af-ticket { border: 1px solid var(--af-border); border-radius: 12px; background: #fff; padding: 20px; }
+.af-receipt { margin-top: 22px; }
+.af-receipt h3, .af-ticket h3, .af-manage-list h3 { margin: 10px 0 7px; }
+.af-book-list, .af-manage-list { display: grid; gap: 14px; margin-top: 22px; }
+.af-status { padding: 4px 8px; border-radius: 24px; text-transform: capitalize; font-size: .8rem; font-weight: 660; }
+.af-status.confirmed { background: #e5f4c5; color: #354821; }
+.af-status.cancelled { background: #eee; color: #555; }
+.af-ticket-bottom { margin-top: 18px; border-top: 1px dashed var(--af-border); padding-top: 14px; }
+.af-verification { margin-top: 16px; }
+.af-verification .af-actions { margin-top: 10px; }
+.af-actions { justify-content: flex-start; flex-wrap: wrap; gap: 8px; }
+.af-list-head { margin-top: 24px; flex-wrap: wrap; }
+.af-manage-list article { border-top: 1px solid var(--af-border); padding-top: 16px; }
+.af-manage-list article p, .af-ticket p, .af-receipt p { color: #4e5147; line-height: 1.55; }
+.af-manage-list .af-actions { margin-top: 12px; }
+.af-empty { margin: 24px 0; padding: 22px 0 0; border-top: 1px solid var(--af-border); }
+.af-empty p { margin: 8px 0 16px; }
+@media (max-width: 480px) {
+  .af-dialog { max-height: calc(100dvh - 20px); width: calc(100vw - 16px); border-radius: 14px; }
+  .af-pair { grid-template-columns: 1fr; }
+  .af-ticket { padding: 16px; }
+  .af-ticket-bottom { flex-wrap: wrap; }
+}
