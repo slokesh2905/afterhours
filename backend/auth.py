@@ -6,9 +6,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .database import database
 from .models import User
-from .security import database, hash_password, issue_token, password_matches
-
+from .security import hash_password, issue_token, password_matches
 
 router = APIRouter(prefix="/api/auth", tags=["Accounts"])
 _dummy_hash = hash_password("dummy value for uniform failed login checks")

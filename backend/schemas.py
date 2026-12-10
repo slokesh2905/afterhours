@@ -2,12 +2,19 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from pydantic import (
-    AfterValidator, AwareDatetime, BaseModel, ConfigDict, Field,
-    PlainSerializer, StringConstraints, model_validator,
+    AfterValidator,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+    StringConstraints,
+    model_validator,
 )
 
-
-Code = Annotated[str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=1, max_length=40)]
+Code = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_upper=True, min_length=1, max_length=40)
+]
 Label = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Category = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
 Inventory = Annotated[int, Field(strict=True, ge=0, le=1_000_000_000)]
@@ -23,7 +30,9 @@ def as_utc(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
-UtcOutput = Annotated[datetime, PlainSerializer(lambda value: as_utc(value).isoformat(), return_type=str)]
+UtcOutput = Annotated[
+    datetime, PlainSerializer(lambda value: as_utc(value).isoformat(), return_type=str)
+]
 
 
 class Input(BaseModel):

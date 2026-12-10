@@ -5,10 +5,10 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .database import database
 from .models import Event
 from .schemas import AddSeats, EventCreate, EventPatch, EventView
-from .security import administrator, current_user, database, utc_now
-
+from .security import administrator, current_user, utc_now
 
 router = APIRouter(prefix="/api", tags=["Events"])
 ADMIN = [Depends(administrator)]
@@ -31,15 +31,26 @@ def date_bound(text: str, end: bool):
 @router.get("/events/search", dependencies=SIGNED_IN, response_model=list[EventView])
 @router.get("/events", dependencies=SIGNED_IN, response_model=list[EventView])
 def list_events(
-    q: str = "", name: str = "", venue: str = "", category: str = "",
-    date_from: str | None = None, date_to: str | None = None,
+    q: str = "",
+    name: str = "",
+    venue: str = "",
+    category: str = "",
+    date_from: str | None = None,
+    date_to: str | None = None,
     min_price_paise: int | None = Query(None, ge=0),
     max_price_paise: int | None = Query(None, ge=0),
     db: Session = Depends(database),
 ):
     query = select(Event).where(Event.starts_at > utc_now())
     if q.strip():
-        query = query.where(or_(*(c.icontains(q.strip(), autoescape=True) for c in (Event.name, Event.venue, Event.category))))
+        query = query.where(
+            or_(
+                *(
+                    c.icontains(q.strip(), autoescape=True)
+                    for c in (Event.name, Event.venue, Event.category)
+                )
+            )
+        )
     if name:
         query = query.where(Event.name.icontains(name.strip(), autoescape=True))
     if venue:
@@ -92,8 +103,10 @@ def edit(event_id: int, body: EventPatch, db: Session = Depends(database)):
 @router.post("/events/{event_id}/add-seats", response_model=EventView, dependencies=ADMIN)
 def add_seats(event_id: int, body: AddSeats, db: Session = Depends(database)):
     event = db.scalar(
-        update(Event).where(Event.id == event_id)
-        .values(seats_available=Event.seats_available + body.seats).returning(Event)
+        update(Event)
+        .where(Event.id == event_id)
+        .values(seats_available=Event.seats_available + body.seats)
+        .returning(Event)
     )
     if event is None:
         raise HTTPException(404, "Event not found.")

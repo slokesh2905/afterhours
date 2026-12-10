@@ -4,13 +4,13 @@ from datetime import UTC, datetime, timedelta
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import Depends, HTTPException, Request
+from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .database import database
 from .models import AccessToken, User
-
 
 _hasher = PasswordHasher()
 _bearer = HTTPBearer(auto_error=False)
@@ -31,18 +31,15 @@ def utc_now():
     return datetime.now(UTC)
 
 
-def database(request: Request):
-    with Session(request.app.state.engine, expire_on_commit=False) as db:
-        yield db
-
-
 def token_digest(raw: str) -> str:
     return hashlib.sha256(raw.encode("ascii")).hexdigest()
 
 
 def issue_token(db: Session, user: User) -> dict:
     raw = secrets.token_urlsafe(32)
-    db.add(AccessToken(digest=token_digest(raw), user_id=user.id, expires_at=utc_now() + timedelta(days=7)))
+    db.add(
+        AccessToken(digest=token_digest(raw), user_id=user.id, expires_at=utc_now() + timedelta(days=7))
+    )
     db.commit()
     return {
         "access_token": raw,
@@ -51,10 +48,14 @@ def issue_token(db: Session, user: User) -> dict:
     }
 
 
-def current_user(credentials: HTTPAuthorizationCredentials | None = Depends(_bearer), db: Session = Depends(database)):
+def current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer), db: Session = Depends(database)
+):
     if credentials and credentials.credentials.isascii():
         user = db.scalar(
-            select(User).join(AccessToken).where(
+            select(User)
+            .join(AccessToken)
+            .where(
                 AccessToken.digest == token_digest(credentials.credentials),
                 AccessToken.expires_at > utc_now(),
             )
