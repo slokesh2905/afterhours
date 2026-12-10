@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canBook, canCancel, datetimeInBengaluru, fromBengaluruTime, rupeesToPaise } from './tickets.ts'
+import { canBook, canCancel, changedDetails, datetimeInBengaluru, fromBengaluruTime, rupeesToPaise } from './tickets.ts'
 
 const startsAt = '2027-03-01T10:30:00Z'
 const event = { starts_at: startsAt, seats_available: 2 }
@@ -30,4 +30,10 @@ test('ticket prices preserve paise and reject invalid precision', () => {
   assert.equal(rupeesToPaise('0'), 0)
   assert.throws(() => rupeesToPaise('1.005'))
   assert.throws(() => rupeesToPaise('-10'))
+})
+
+test('editing only the venue preserves newer inventory, title, and sub-minute start time', () => {
+  const original = { name: 'Print Club', venue: 'Studio A', starts_at: '2027-03-01T10:30:12.345Z' }
+  const form = { ...original, venue: 'Studio B', starts_at: '2027-03-01T10:30:00.000Z' }
+  assert.deepEqual(changedDetails(original, form), { venue: 'Studio B' })
 })
