@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from sqlalchemy import create_engine, event
 
-from . import auth
+from . import auth, events
 from .models import Base
 
 
@@ -32,6 +32,7 @@ def create_app(database_url: str | None = None):
     api = FastAPI(title="Afterhours", version="1.0", lifespan=lifespan)
     api.state.engine = engine
     api.include_router(auth.router)
+    api.include_router(events.router)
     return api
 
 
