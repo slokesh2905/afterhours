@@ -6,7 +6,7 @@ import { bookingLabel, countdown, dateLabel, priceLabel, urgency } from '../disc
 import type { EventItem, Session } from '../types'
 import { Button, Chip, EmptyState, Skeleton, StatTile, Stepper, cardClass, darkButton, errorClass, pageWidth, primary, secondary } from '../ui'
 import { ApiError, errorMessage, eventDetail, joinWaitlist, leaveWaitlist, myHolds, myWaitlist, placeHold, releaseHold, request, type Booking, type Hold, type WaitlistEntry } from './api'
-import { bookableSeats, clockLabel, secondsLeft } from './tickets'
+import { bookableSeats, clockLabel, secondsLeft, ticketLimit } from './tickets'
 
 export type SignIn = (state?: { quantity?: number }) => void
 
@@ -65,7 +65,9 @@ export function BookingDetail({ session, onAuth, notify, ...save }: { session: S
   const open = status === 'Book'
   const bookable = bookableSeats(item, own)
   // With a hold or an offer the ticket count is fixed; choosing again means releasing it first.
-  const count = hold && !lapsed ? hold.tickets : Math.min(quantity, Math.max(bookable, 1))
+  const limit = ticketLimit(item, own)
+  const count = hold && !lapsed ? hold.tickets : Math.min(quantity, limit)
+  const queuing = !open && !entry && (status === 'Sold out' || status === 'On hold')
   const saved = save.savedIds.has(item.id)
   const low = open && urgency(bookable)
 
@@ -74,7 +76,11 @@ export function BookingDetail({ session, onAuth, notify, ...save }: { session: S
     if (busy || !open) return
     setBusy('hold')
     setError('')
-    try { setHold(await placeHold(item.id, count, token)) }
+    try {
+      const placed = await placeHold(item.id, count, token)
+      setHold(placed)
+      setEvent(placed.event) // fresh stock, including the seats this hold now sets aside
+    }
     catch (err) { setError(errorMessage(err)); setRevision(n => n + 1) }
     finally { setBusy(null) }
   }
@@ -158,8 +164,9 @@ export function BookingDetail({ session, onAuth, notify, ...save }: { session: S
         <p className="mt-2 font-display text-display-md font-extrabold">{priceLabel(item.price_paise)}</p>
         <div className="my-5 flex items-center justify-between gap-3 border-y border-line py-5">
           <div><p className="font-semibold">Tickets</p><p className="text-body-sm text-fg-muted">{status === 'Started' ? 'Event has started' : status === 'On hold' ? 'All remaining seats are on hold' : bookable + ' seats left'}</p>{low && <Chip tone="urgent">{low}</Chip>}</div>
-          <Stepper value={count} max={bookable} onChange={setQuantity} disabled={Boolean(busy) || !open || own > 0}/>
+          <Stepper value={count} max={limit} onChange={setQuantity} disabled={Boolean(busy) || status === 'Started' || own > 0 || Boolean(entry)}/>
         </div>
+        {queuing && <p className="mb-4 text-body-sm text-fg-muted">Choose how many tickets to queue for. When seats free up you get first claim, in queue order.</p>}
         {hold && !lapsed && <div className="mb-4 border border-line bg-surface-sunken p-3 text-body-sm" role="status">
           <strong>{hold.kind === 'offer' ? 'Seats reserved for you from the waitlist' : 'Seats held for you'}</strong>
           <p>{hold.tickets} {hold.tickets === 1 ? 'ticket' : 'tickets'} · <span className="font-bold tabular-nums">{clockLabel(left)}</span> left to confirm</p></div>}

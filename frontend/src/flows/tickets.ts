@@ -8,6 +8,16 @@ export function bookableSeats(event: Stock, ownHeld = 0) {
   return Math.max(event.seats_available - (event.seats_held ?? 0) + ownHeld, 0)
 }
 
+// Most tickets one person can ask for when they can only queue (sold out, or everything held).
+export const WAITLIST_MAX = 10
+
+// The largest quantity the ticket chooser offers: what can be booked now, or, when nothing can,
+// how many tickets someone may queue for.
+export function ticketLimit(event: Stock, ownHeld = 0) {
+  const bookable = bookableSeats(event, ownHeld)
+  return bookable > 0 ? bookable : WAITLIST_MAX
+}
+
 export function canBook(event: TimedEvent & Stock, now = Date.now(), ownHeld = 0) {
   return bookableSeats(event, ownHeld) > 0 && Date.parse(event.starts_at) > now
 }
