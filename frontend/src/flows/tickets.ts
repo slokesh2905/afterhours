@@ -1,7 +1,23 @@
 type TimedEvent = { starts_at: string }
 
-export function canBook(event: TimedEvent & { seats_available: number }, now = Date.now()) {
-  return event.seats_available > 0 && Date.parse(event.starts_at) > now
+type Stock = { seats_available: number; seats_held?: number }
+
+// Seats this person could book right now. Other people's holds and offers are off the table,
+// but the person's own hold or offer (`ownHeld`) is always theirs to use.
+export function bookableSeats(event: Stock, ownHeld = 0) {
+  return Math.max(event.seats_available - (event.seats_held ?? 0) + ownHeld, 0)
+}
+
+export function canBook(event: TimedEvent & Stock, now = Date.now(), ownHeld = 0) {
+  return bookableSeats(event, ownHeld) > 0 && Date.parse(event.starts_at) > now
+}
+
+export function secondsLeft(expiresAt: string, now: number) {
+  return Math.max(Math.ceil((Date.parse(expiresAt) - now) / 1000), 0)
+}
+
+export function clockLabel(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
 export function canCancel(booking: { event: TimedEvent; status: string }, now = Date.now()) {

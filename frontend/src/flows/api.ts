@@ -54,7 +54,11 @@ export async function request<T>(path: string, options: ApiOptions = {}): Promis
 
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Please try again.'
 
-export type WaitlistEntry = { event: EventItem; position: number; waiting: boolean; seats_back: boolean }
+export type Hold = { event: EventItem; tickets: number; total_price_paise: number; kind: 'checkout' | 'offer'; expires_at: string }
+export type WaitlistEntry = {
+  event: EventItem; position: number; tickets: number; waiting: boolean; seats_back: boolean
+  offer: { tickets: number; expires_at: string } | null
+}
 export type SalesTotals = {
   tickets_sold: number; bookings: number; cancelled_bookings: number; revenue_paise: number
   fill_rate: number; waitlist_count: number; seats_available: number
@@ -73,8 +77,12 @@ export const eventDetail = (id: string, signal: AbortSignal) => request<EventIte
 export const savedEvents = (token: string, signal: AbortSignal) => request<EventItem[]>('/saved/me', { token, signal })
 export const setSaved = (id: number, saved: boolean, token: string) =>
   request<void>(`/events/${id}/save`, { token, method: saved ? 'PUT' : 'DELETE' })
-export const joinWaitlist = (id: number, token: string) =>
-  request<void>(`/events/${id}/waitlist`, { token, method: 'POST' })
+export const joinWaitlist = (id: number, token: string, tickets = 1) =>
+  request<void>(`/events/${id}/waitlist`, { token, method: 'POST', data: { tickets } })
+export const myHolds = (token: string, signal: AbortSignal) => request<Hold[]>('/holds/me', { token, signal })
+export const placeHold = (id: number, tickets: number, token: string) =>
+  request<Hold>(`/events/${id}/hold`, { token, method: 'POST', data: { tickets } })
+export const releaseHold = (id: number, token: string) => request<void>(`/events/${id}/hold`, { token, method: 'DELETE' })
 export const leaveWaitlist = (id: number, token: string) =>
   request<void>(`/events/${id}/waitlist`, { token, method: 'DELETE' })
 export const myWaitlist = (token: string, signal: AbortSignal) => request<WaitlistEntry[]>('/waitlist/me', { token, signal })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Clock3, Ticket } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { eventDate, useClock } from '../EventCatalogue'
+import { clockLabel, secondsLeft } from './tickets'
 import { bookingTabs, priceLabel } from '../discovery'
 import type { Session } from '../types'
 import { Button, Card, Dialog, EmptyState, Skeleton, StatusBadge, Tabs, TicketStub, errorClass, pageTitle, pageWidth, primary, secondary } from '../ui'
@@ -86,7 +87,7 @@ export function Bookings({ session, notify }: { session: Session; notify: (messa
       <div className="grid gap-3">{entries.map(entry => {
         const started = Date.parse(entry.event.starts_at) <= now
         return <Card key={entry.event.id} className="flex flex-wrap items-center justify-between gap-3 p-5">
-          <div><p className="flex items-center gap-1.5 text-label font-bold text-fg-muted"><Clock3 size={15}/> {started ? 'Event has started' : entry.seats_back ? 'Seats are back' : 'Position ' + entry.position}</p>
+          <div><p className="flex items-center gap-1.5 text-label font-bold text-fg-muted"><Clock3 size={15}/> {started ? 'Event has started' : entry.offer ? `Seats reserved for you · ${clockLabel(secondsLeft(entry.offer.expires_at, now))} left` : entry.seats_back ? 'Seats are back' : 'Position ' + entry.position}</p>
             <h3 className="mt-1 font-display text-display-sm font-extrabold uppercase">{entry.event.name}</h3><p className="text-body-sm text-fg-muted">{eventDate(entry.event)}</p></div>
           <div className="flex flex-wrap gap-2"><Link className={entry.seats_back && !started ? primary : secondary} to={'/events/' + entry.event.id}>{entry.seats_back && !started ? 'Book tickets' : 'View event'}</Link>
             <Button variant="secondary" disabled={busy} onClick={() => leave(entry)}>Leave waitlist</Button></div>
