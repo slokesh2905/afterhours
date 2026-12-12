@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { eventDate } from './EventCatalogue'
-import { fillPercent, priceLabel } from '../discovery'
-import { adminSales, errorMessage, type SalesReport } from '../flows/api'
-import type { Session } from '../types'
-import { Button, Card, EmptyState, Skeleton, StatTile, pageTitle, pageWidth, secondary } from '../ui'
+import { fillPercent, priceLabel } from './discovery'
+import { adminSales, errorMessage, type SalesReport } from './flows/api'
+import type { Session } from './types'
+import { Button, Card, EmptyState, Skeleton, StatTile, pageTitle, pageWidth, secondary } from './ui'
 
 export function SalesDashboard({ session }: { session: Session }) {
   const [report, setReport] = useState<SalesReport | null>(null)

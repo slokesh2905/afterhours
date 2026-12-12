@@ -16,5 +16,3 @@ export interface Session {
   token_type: string
   user: { id: number; name: string; email: string; role: 'user' | 'admin' }
 }
-
-export type FlowView = 'auth' | 'booking' | 'bookings' | 'admin'

@@ -1,8 +1,8 @@
 import { Heart } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { cardGrid, EventCard, useClock, type SaveProps } from './EventCatalogue'
-import type { EventItem } from '../types'
-import { Button, EmptyState, Skeleton, pageTitle, pageWidth, primary } from '../ui'
+import type { EventItem } from './types'
+import { Button, EmptyState, Skeleton, pageTitle, pageWidth, primary } from './ui'
 
 export function Saved({ events, loading, error, onRetry, ...save }: {
   events: EventItem[]; loading: boolean; error: string; onRetry: () => void
