@@ -19,7 +19,7 @@ export class ApiError extends Error {
   }
 }
 
-type ApiOptions = { method?: string; token?: string; data?: unknown; signal?: AbortSignal }
+type ApiOptions = { method?: string; token?: string; data?: unknown; signal?: AbortSignal; onHeaders?: (headers: Headers) => void }
 
 export async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' })
@@ -48,7 +48,34 @@ export async function request<T>(path: string, options: ApiOptions = {}): Promis
       : typeof detail === 'string' ? detail : 'The request could not be completed. Please try again.'
     throw new ApiError(response.status, message)
   }
+  options.onHeaders?.(response.headers)
   return data as T
 }
 
 export const errorMessage = (error: unknown) => error instanceof Error ? error.message : 'Please try again.'
+
+export type WaitlistEntry = { event: EventItem; position: number; waiting: boolean; seats_back: boolean }
+export type SalesTotals = {
+  tickets_sold: number; bookings: number; cancelled_bookings: number; revenue_paise: number
+  fill_rate: number; waitlist_count: number; seats_available: number
+}
+export type SalesReport = { totals: SalesTotals; events: (SalesTotals & { event: EventItem })[] }
+
+export async function discover(query: URLSearchParams, signal: AbortSignal) {
+  let count: string | null = null
+  const events = await request<EventItem[]>('/discover?' + query, {
+    signal, onHeaders: headers => { count = headers.get('X-Total-Count') },
+  })
+  return { events, total: count === null ? events.length : Number(count) }
+}
+
+export const eventDetail = (id: string, signal: AbortSignal) => request<EventItem>('/discover/' + encodeURIComponent(id), { signal })
+export const savedEvents = (token: string, signal: AbortSignal) => request<EventItem[]>('/saved/me', { token, signal })
+export const setSaved = (id: number, saved: boolean, token: string) =>
+  request<void>(`/events/${id}/save`, { token, method: saved ? 'PUT' : 'DELETE' })
+export const joinWaitlist = (id: number, token: string) =>
+  request<void>(`/events/${id}/waitlist`, { token, method: 'POST' })
+export const leaveWaitlist = (id: number, token: string) =>
+  request<void>(`/events/${id}/waitlist`, { token, method: 'DELETE' })
+export const myWaitlist = (token: string, signal: AbortSignal) => request<WaitlistEntry[]>('/waitlist/me', { token, signal })
+export const adminSales = (token: string, signal: AbortSignal) => request<SalesReport>('/admin/sales', { token, signal })
