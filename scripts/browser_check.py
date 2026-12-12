@@ -114,6 +114,8 @@ def exercise(browser, url, password, capture, visual_dir):
     button(page, "Add one ticket").click()
     button(page, "Confirm booking").click()
     expect(page.get_by_text("Your booking is confirmed.")).to_be_visible()
+    # The earlier save toast should have timed out so it is not captured in the receipt image.
+    expect(page.get_by_text("Event saved.")).to_have_count(0, timeout=8_000)
     snapshot(page, "confirmation", visual_dir)
     if capture:
         screenshot(page, ROOT / "docs/confirmation.jpg")
