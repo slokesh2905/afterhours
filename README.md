@@ -4,6 +4,10 @@ A Bengaluru event guide and ticket desk built with FastAPI, SQLAlchemy, React, T
 
 ![Afterhours event guide](docs/discover.jpg)
 
+## Live demo
+
+[afterhours-unej.onrender.com](https://afterhours-unej.onrender.com) runs the same Docker image as the Compose setup below, on Render with a managed PostgreSQL database. It uses free plans, so the first request after a quiet period can take about a minute while the service wakes up. Register an account to book and cancel tickets. Administrator access is created with the seed command in this README, so the live demo offers customer features only. The deployment is described by [render.yaml](render.yaml).
+
 ## Try it with PostgreSQL
 
 Install Docker with Compose. Run the commands below from the repository root. Generate a local database password once per installation. Keep the same value when restarting the existing database volume.
