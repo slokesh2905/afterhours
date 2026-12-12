@@ -7,6 +7,24 @@ test('free price ceiling is sent and reset clears every filter', () => {
   assert.deepEqual(Object.fromEntries(buildQuery(defaultFilters, 'date', 1)), { sort: 'date', limit: '6', offset: '0' })
 })
 
+test('rupee price filters are sent as whole paise', () => {
+  const params = buildQuery({ ...defaultFilters, min: '19.99', max: '1499.5' }, 'date', 1)
+  assert.equal(params.get('min_price_paise'), '1999')
+  assert.equal(params.get('max_price_paise'), '149950')
+})
+
+test('Bengaluru day bounds keep their offset when the query string is encoded', () => {
+  const params = buildQuery({ ...defaultFilters, from: '2026-12-20', to: '2026-12-21' }, 'date', 1)
+  const encoded = params.toString()
+  assert.match(encoded, /date_from=2026-12-20T00%3A00%3A00%2B05%3A30/)
+  assert.match(encoded, /date_to=2026-12-21T23%3A59%3A59\.999%2B05%3A30/)
+  assert.equal(new URLSearchParams(encoded).get('date_from'), '2026-12-20T00:00:00+05:30')
+})
+
+test('later pages continue from the previous page', () => {
+  assert.equal(buildQuery(defaultFilters, 'price_asc', 3).get('offset'), '12')
+})
+
 test('booking is unavailable from the event start, or immediately when sold out', () => {
   const event = { starts_at: '2027-01-02T18:45:00Z', seats_available: 2 }
   assert.equal(bookingLabel(event, Date.parse(event.starts_at)), 'Started')
