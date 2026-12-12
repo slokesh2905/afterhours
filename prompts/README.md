@@ -25,11 +25,12 @@ Original build of the app, December 10, and the v2 implementation, December 12. 
 
 ## Claude Code (`claude-code/`)
 
-Brainstorming, planning, verification and documentation for v2. Claude Code saves each session as a `.jsonl` file.
+Brainstorming, planning, verification and documentation for v2, then the seat holds and waitlist priority feature. Claude Code saves each session as a `.jsonl` file.
 
 | File | Notes |
 | --- | --- |
 | `a74c9357-adcd-4cf4-bfe4-af4fd37d075d.jsonl` | Planning and verification session for v2 |
+| `9c880152-e4aa-4ac5-885a-f7733db0cbff.jsonl` | Seat holds and waitlist priority: brainstorming, design, plan and test-first implementation (December 13). Snapshot taken while the session was still open; refresh it when the session ends |
 
 ## Claude Design
 
