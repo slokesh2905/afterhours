@@ -65,7 +65,6 @@ Open the local URL printed by Vite. For a single-process preview, run `npm run b
 * The database checks availability as it subtracts the requested seats. That write and creation of the booking share a transaction. Two requests for the last seat can produce only one confirmed booking.
 * Cancellation checks ownership, event start and booking status. The booking transition and inventory restoration commit together. A second cancellation returns a conflict.
 * The waitlist records interest and shows when seats are back. Cancellation restores exactly the cancelled tickets to public inventory. Attendees book available seats themselves, and a successful booking clears their waitlist entry.
-
 * Unique event codes are enforced by the database. Deleting an event with booking history returns a conflict so receipts remain available to their owners.
 * Public visitors can explore the programme. The required event-list and search routes require a bearer token. Registration creates a customer account. Passwords are hashed with Argon2 and the database stores a digest of each expiring access token.
 
@@ -106,7 +105,7 @@ npm run build
 
 To exercise the same backend suite on PostgreSQL, set `AFTERHOURS_TEST_POSTGRES_URL` to a test database URL for a role with schema creation privileges. Each test creates and removes its own randomly named schema.
 
-For the browser acceptance run, build the frontend first. From the repository root run the following commands. The check starts its own server and temporary database, exercises registration through cancellation, checks all four administrator operations, and opens checkout on a mobile viewport.
+For the browser acceptance run, build the frontend first. From the repository root run the following commands. The check starts its own server and temporary database. It covers discovery, deep links, saved events, registration through cancellation, the waitlist from joining to booking after seats are added, all four administrator operations, the sales dashboard, and checkout on a mobile viewport.
 
 ```sh
 python -m pip install playwright
@@ -118,9 +117,18 @@ Set `CHROME_PATH` to an installed Chromium browser to use it instead. Pass `--sc
 
 ## My AI Usage
 
-OpenAI Codex helped build the initial FastAPI and React app, including the first tests and browser checks. Claude Code helped brainstorm and plan v2, including the test-first API sequence and the approach for porting the design. Codex carried that plan into the repository and ran the implementation checks. I used Claude Design prompts to evolve the Afterhours identity and produce the visual system and the screen boards.
+**Tools.** I used OpenAI Codex, Claude Code and Claude Design. Every AI-assisted commit carries a co-author trailer, and the complete exported chat history for each session is in [prompts/](prompts/).
 
-The most consequential AI-assisted decision was to test simultaneous purchases for the last seat. That check led to enforcing availability inside the inventory update. The v2 plan applied the same discipline to waitlist and sales behavior. Bringing the design into the working app also meant checking the boards against the brief. The sold-out design gained a disabled booking control alongside the separate waitlist action.
+**How I used them.**
+
+* **OpenAI Codex** helped build the first version: the FastAPI service, the React app, the first tests and the first browser checks. We started by comparing backend options and examining what happens when two people buy the last seat.
+* **Claude Code** helped brainstorm and plan v2: which features to add, which to leave out, and the test-first order for the API. It also analysed the Claude Design export, checked the finished work against the plan, and found problems such as a missing sold-out button and uncredited photos.
+* **Claude Design** produced the visual system and 38 screen boards from a brief I wrote. The brief asked it to evolve the existing Afterhours identity rather than replace it. [Design reference boards](docs/design/) show the result.
+<!-- TODO: name the tool that implemented v2 once the attribution decision is settled. -->
+
+**What I decided.** The most consequential choice was to test two simultaneous purchases. It led to enforcing availability inside the inventory update itself. I applied the same discipline to the new features: each backend behaviour has a failing test before its implementation. When the design boards conflicted with the brief, I changed the design. Sold-out events keep a disabled Book button and offer the waitlist separately, and cancellation returns seats to the public instead of booking waitlisted people automatically.
+
+**Reflection.** AI made it practical to build and check several layers together, including the API, the browser journeys and a full redesign. It was weakest at fitting the requirements: the design drifted from the brief, an earlier plan nearly dropped a required behaviour, and generated images and trailers needed checking by hand. The tests, build, browser run and Git history are the evidence for the behaviour, not the conversations. I verify what AI produces before I trust it.
 
 ## Credits
 
