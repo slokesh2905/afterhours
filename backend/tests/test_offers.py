@@ -125,3 +125,12 @@ def test_no_offers_are_made_once_the_event_has_started(client, account, admin, e
     client.put(f"/api/events/{event['id']}", headers=admin, json={"starts_at": past})
     client.post(f"/api/events/{event['id']}/add-seats", headers=admin, json={"seats": 2})
     assert offers(client) == []
+
+
+def test_offers_are_sized_by_what_each_person_wants_and_the_last_may_be_partial(client, account, event):
+    buyer = account()
+    booking = reserve(client, event, buyer, 3).json()
+    for email, wanted in (("w0@example.com", 2), ("w1@example.com", 2)):
+        assert join(client, event, account(email), tickets=wanted).status_code == 201
+    cancel(client, booking, buyer)
+    assert offers(client) == [("w0@example.com", 2, "offer"), ("w1@example.com", 1, "offer")]
