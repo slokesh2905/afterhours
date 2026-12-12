@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 from fastapi import Request
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import Session
 
 DEFAULT_URL = f"sqlite:///{Path(__file__).resolve().parent / 'afterhours.db'}"
@@ -27,3 +27,15 @@ def database(request: Request):
     # Closing on an exception rolls back every uncommitted write in the request.
     with Session(request.app.state.engine, expire_on_commit=False) as db:
         yield db
+
+
+def ensure_columns(engine):
+    """Add columns introduced after a table was first created.
+
+    ``create_all`` creates missing tables but never alters existing ones, and this project
+    has no migration tool. Each step checks first, so it is safe to run on every startup.
+    """
+    existing = {column["name"] for column in inspect(engine).get_columns("waitlist_entries")}
+    if "tickets" not in existing:
+        with engine.begin() as connection:
+            connection.execute(text("ALTER TABLE waitlist_entries ADD COLUMN tickets INTEGER NOT NULL DEFAULT 1"))

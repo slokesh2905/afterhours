@@ -80,8 +80,9 @@ def test_joining_records_how_many_tickets_you_want_defaulting_to_one(client, acc
     assert client.post(path, headers=account("b@example.com")).status_code == 201
     assert client.post(path, headers=account("c@example.com"), json={}).status_code == 201
     assert stored_tickets(client) == [2, 1, 1]
+    newcomer = account("d@example.com")
     for bad in ({"tickets": 0}, {"tickets": "2"}, {"tickets": 1.5}, {"seats": 2}):
-        assert client.post(path, headers=account("d@example.com"), json=bad).status_code == 422
+        assert client.post(path, headers=newcomer, json=bad).status_code == 422
 
 
 def test_waitlist_is_open_when_every_remaining_seat_is_held(client, account, event):

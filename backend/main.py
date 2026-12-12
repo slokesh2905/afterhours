@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import auth, bookings, events, holds, sales, saved, waitlist
-from .database import application_engine
+from .database import application_engine, ensure_columns
 from .models import Base
 
 
@@ -13,6 +13,7 @@ def create_app(database_url: str | None = None):
     @asynccontextmanager
     async def lifespan(_):
         Base.metadata.create_all(engine)
+        ensure_columns(engine)
         yield
         engine.dispose()
 

@@ -91,6 +91,10 @@ class Reserve(Input):
     tickets: Quantity
 
 
+class WaitlistJoin(Input):
+    tickets: Quantity = 1
+
+
 class BookingView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
