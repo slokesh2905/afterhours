@@ -7,6 +7,7 @@ export interface EventItem {
   starts_at: string
   price_paise: number
   seats_available: number
+  seats_held?: number
   image_url: string
   description: string
 }

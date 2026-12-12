@@ -1,6 +1,7 @@
 """Browser acceptance check against a disposable database and the built SPA."""
 import argparse
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -112,6 +113,12 @@ def exercise(browser, url, password, capture, visual_dir):
     snapshot(page, "saved", visual_dir)
     link(page, "After Dark").click()
     button(page, "Add one ticket").click()
+    seats_left = page.locator("aside").get_by_text(re.compile(r"^\d+ seats left$"))
+    stock = seats_left.inner_text()
+    button(page, "Reserve seats").click()
+    expect(page.get_by_text("Seats held for you", exact=True)).to_be_visible()
+    # Holding does not change stock, so the panel must still show the same count.
+    expect(seats_left).to_have_text(stock)
     button(page, "Confirm booking").click()
     expect(page.get_by_text("Your booking is confirmed.")).to_be_visible()
     # The earlier save toast should have timed out so it is not captured in the receipt image.
@@ -165,10 +172,10 @@ def exercise(browser, url, password, capture, visual_dir):
     expect(sold).to_contain_text("2 seats available")
 
     page.reload()
-    expect(page.get_by_text("Seats are back", exact=True)).to_be_visible()
+    expect(page.get_by_text("Seats reserved for you ·", exact=False)).to_be_visible()
     link(page, "Book tickets").click()
     expect(page).to_have_url(waitlist_url)
-    expect(page.get_by_text("Seats are back", exact=True)).to_be_visible()
+    expect(page.get_by_text("Seats reserved for you from the waitlist", exact=True)).to_be_visible()
     button(page, "Confirm booking").click()
     link(page, "View my bookings").click()
     expect(page.get_by_role("heading", name="Last Set at The Signal Room")).to_be_visible()
@@ -221,6 +228,8 @@ def exercise(browser, url, password, capture, visual_dir):
     snapshot(mobile, "register", visual_dir)
     button(mobile, "Use existing account").click()
     sign_in(mobile, "alex@example.test", password)
+    expect(button(mobile, "Reserve seats")).to_be_visible()
+    button(mobile, "Reserve seats").click()
     expect(button(mobile, "Confirm booking")).to_be_visible()
     button(mobile, "Confirm booking").click()
     expect(mobile.get_by_text("Your booking is confirmed.")).to_be_visible()

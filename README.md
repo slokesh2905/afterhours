@@ -59,7 +59,8 @@ Open the local URL printed by Vite. For a single-process preview, run `npm run b
 
 - Discover Bengaluru events with server-side filters, sorting and pagination, and share a direct link to any event.
 - Save events and reserve tickets, then download a calendar entry or manage bookings from your account.
-- Join the waitlist for a future sold-out event and check when seats become available.
+- Reserve seats for a few minutes while you check out, with a live countdown.
+- Join the waitlist for a future sold-out event. When seats free up, people in the queue get an exclusive, time-limited offer in order, before the seats are opened to everyone.
 - Manage listings and inventory or review tickets sold, revenue, cancellations and waitlist counts from the admin sales dashboard.
 - Browse the [Claude Design reference boards](docs/design/).
 
@@ -68,7 +69,9 @@ Open the local URL printed by Vite. For a single-process preview, run `npm run b
 * Each successful reservation stores its owner, event, purchase timestamp, quantity, unit price, total price and status. Integer paise preserve the original total when a listing price changes.
 * The database checks availability as it subtracts the requested seats. That write and creation of the booking share a transaction. Two requests for the last seat can produce only one confirmed booking.
 * Cancellation checks ownership, event start and booking status. The booking transition and inventory restoration commit together. A second cancellation returns a conflict.
-* The waitlist records interest and shows when seats are back. Cancellation restores exactly the cancelled tickets to public inventory. Attendees book available seats themselves, and a successful booking clears their waitlist entry.
+* **Holds.** `POST /api/events/{id}/hold` sets seats aside for the caller for 5 minutes (`HOLD_SECONDS`). A hold never changes `seats_available`; only a confirmed booking does. What the public can book is `seats_available` minus every unexpired hold, checked under the event's row lock and again inside the same atomic `UPDATE` that decrements stock. A buyer's own hold never blocks them, and booking spends it. Holds are capped at the event's start and are one per person per event.
+* **Waitlist priority.** People join the waitlist for a number of tickets (default 1). Whenever seats are freed (a cancellation, an administrator adding seats or editing stock, or a lapsed hold), the queue is walked in order and each person gets an exclusive offer for what they asked for, or whatever is left, for 10 minutes (`OFFER_SECONDS`). Only after that are leftover seats open to the public. A lapsed offer removes the person from the queue and passes the seats on. Cancellation still restores exactly the cancelled tickets to `seats_available`.
+* **No background job.** Expiry is applied lazily under the event lock on every write to that event and whenever someone reads their own holds or waitlist, so it behaves the same on SQLite and PostgreSQL.
 * Unique event codes are enforced by the database. Deleting an event with booking history returns a conflict so receipts remain available to their owners.
 * Public visitors can explore the programme. The required event-list and search routes require a bearer token. Registration creates a customer account. Passwords are hashed with Argon2 and the database stores a digest of each expiring access token.
 
@@ -85,12 +88,14 @@ Open the local URL printed by Vite. For a single-process preview, run `npm run b
 | Update or delete | `PUT /api/events/{id}`, `DELETE /api/events/{id}` | Admin |
 | Increase inventory | `POST /api/events/{id}/add-seats` | Admin |
 | Book tickets | `POST /api/events/{id}/book` | Signed in |
+| Hold or release seats during checkout (addition) | `POST /api/events/{id}/hold`, `DELETE /api/events/{id}/hold` | Signed in |
+| List my holds and waitlist offers (addition) | `GET /api/holds/me` | Signed in |
 | View booking history | `GET /api/bookings/me` | Owner |
 | Cancel | `POST /api/bookings/{id}/cancel` | Owner |
 | Public event detail (addition) | `GET /api/discover/{id}` | Public |
 | Save or unsave (addition) | `PUT /api/events/{id}/save`, `DELETE /api/events/{id}/save` | Signed in |
 | List saved events (addition) | `GET /api/saved/me` | Signed in |
-| Join or leave the waitlist (addition) | `POST /api/events/{id}/waitlist`, `DELETE /api/events/{id}/waitlist` | Signed in |
+| Join (optional `{"tickets": n}`) or leave the waitlist (addition) | `POST /api/events/{id}/waitlist`, `DELETE /api/events/{id}/waitlist` | Signed in |
 | List waitlist entries (addition) | `GET /api/waitlist/me` | Signed in |
 | Sales report (addition) | `GET /api/admin/sales` | Admin |
 
@@ -130,7 +135,9 @@ Set `CHROME_PATH` to an installed Chromium browser to use it instead. Pass `--sc
 * **Claude Design** produced the visual system and 38 screen boards from a brief I wrote. The brief asked it to evolve the existing Afterhours identity rather than replace it. [Design reference boards](docs/design/) show the result.
 * **Codex, again, implemented v2** from the plan Claude Code wrote: the test-first API features, the ported screens and the updated browser checks. Those commits carry a Codex co-author trailer. Claude Code then switched the app onto the new routes, re-ran every check, fixed the documentation, and its commits carry the Claude trailer.
 
-**What I decided.** The most consequential choice was to test two simultaneous purchases. It led to enforcing availability inside the inventory update itself. I applied the same discipline to the new features: each backend behaviour has a failing test before its implementation. When the design boards conflicted with the brief, I changed the design. Sold-out events keep a disabled Book button and offer the waitlist separately, and cancellation returns seats to the public instead of booking waitlisted people automatically.
+* **Claude Code (Sonnet 5.5) added holds and waitlist priority** in a later session: it brainstormed the behaviour with me, wrote the [design](docs/superpowers/specs/2026-12-13-seat-holds-and-waitlist-priority-design.md) and [plan](docs/superpowers/plans/2026-12-13-seat-holds-and-waitlist-priority.md), and built it test-first. An Opus 5.5 advisor was consulted twice: once before the plan was written, when it flagged that the lock must come before any read of holds, that admin edits must also lock, and that the client must add back a user's own hold when deciding bookability; and once on the finished branch, when it found that the waitlist chooser was stuck at one ticket and that the seats-left count was wrong after reserving. Each slice is a failing-test commit followed by the commit that passes it.
+
+**What I decided.** The most consequential choice was to test two simultaneous purchases. It led to enforcing availability inside the inventory update itself. I applied the same discipline to the new features: each backend behaviour has a failing test before its implementation. When the design boards conflicted with the brief, I changed the design. Sold-out events keep a disabled Book button and offer the waitlist separately, and cancellation never books waitlisted people automatically: freed seats are offered to the queue first, in order, and each person confirms their own booking.
 
 **Reflection.** AI made it practical to build and check several layers together, including the API, the browser journeys and a full redesign. It was weakest at fitting the requirements: the design drifted from the brief, an earlier plan nearly dropped a required behaviour, and generated images and trailers needed checking by hand. The tests, build, browser run and Git history are the evidence for the behaviour, not the conversations. I verify what AI produces before I trust it.
 

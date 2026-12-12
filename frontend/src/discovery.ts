@@ -1,5 +1,6 @@
 import type { EventItem } from './types'
 import type { Booking } from './flows/api'
+import { bookableSeats } from './flows/tickets.ts'
 
 export interface Filters {
   query: string
@@ -52,9 +53,11 @@ export function bookingTabs(items: Booking[], now = Date.now()) {
   }
   return tabs
 }
-export function bookingLabel(event: EventItem, now: number) {
+// `ownHeld` is the number of seats this person already holds (a checkout hold or a waitlist offer).
+export function bookingLabel(event: EventItem, now: number, ownHeld = 0) {
   if (new Date(event.starts_at).getTime() <= now) return 'Started'
-  return event.seats_available > 0 ? 'Book' : 'Sold out'
+  if (bookableSeats(event, ownHeld) > 0) return 'Book'
+  return event.seats_available > 0 ? 'On hold' : 'Sold out'
 }
 
 export function dateLabel(value: string, options: Intl.DateTimeFormatOptions) {

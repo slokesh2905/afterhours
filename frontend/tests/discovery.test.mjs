@@ -31,3 +31,10 @@ test('booking is unavailable from the event start, or immediately when sold out'
   assert.equal(bookingLabel({ ...event, seats_available: 0 }, 0), 'Sold out')
   assert.equal(bookingLabel(event, 0), 'Book')
 })
+
+test('an event whose remaining seats are all held reads as on hold, unless the hold is yours', () => {
+  const event = { starts_at: '2027-01-02T18:45:00Z', seats_available: 2, seats_held: 2 }
+  assert.equal(bookingLabel(event, 0), 'On hold')
+  assert.equal(bookingLabel(event, 0, 2), 'Book')
+  assert.equal(bookingLabel({ ...event, seats_available: 0, seats_held: 0 }, 0), 'Sold out')
+})

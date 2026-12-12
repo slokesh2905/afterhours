@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import database
+from .holds import attach_held, lock_event, settle
 from .models import Event
 from .schemas import AddSeats, EventCreate, EventPatch, EventView
 from .security import administrator, current_user, utc_now
@@ -78,7 +79,9 @@ def list_events(
     }
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     response.headers["X-Total-Count"] = str(total)
-    return db.scalars(query.order_by(*order[sort], Event.starts_at, Event.id).offset(offset).limit(limit)).all()
+    events = db.scalars(query.order_by(*order[sort], Event.starts_at, Event.id).offset(offset).limit(limit)).all()
+    attach_held(db, events, utc_now())
+    return events
 
 
 def get_event(db: Session, event_id: int):
@@ -90,11 +93,16 @@ def get_event(db: Session, event_id: int):
 
 @router.get("/discover/{event_id}", response_model=EventView)
 def discover_detail(event_id: int, db: Session = Depends(database)):
-    return get_event(db, event_id)
+    event = get_event(db, event_id)
+    attach_held(db, [event], utc_now())
+    return event
 
 
-def save_event(db: Session):
+def save_event(db: Session, event: Event | None = None):
     try:
+        db.flush()  # surface a duplicate code before anything else runs
+        if event is not None:
+            settle(db, event, utc_now())
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -111,10 +119,14 @@ def create(body: EventCreate, db: Session = Depends(database)):
 
 @router.put("/events/{event_id}", response_model=EventView, dependencies=ADMIN)
 def edit(event_id: int, body: EventPatch, db: Session = Depends(database)):
+    # Lock before reading: this edit may free seats, and holds must be read under the lock.
+    if lock_event(db, event_id) is None:
+        raise HTTPException(404, "Event not found.")
     event = get_event(db, event_id)
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(event, field, value)
-    save_event(db)
+    save_event(db, event)
+    attach_held(db, [event], utc_now())
     return event
 
 
@@ -128,7 +140,9 @@ def add_seats(event_id: int, body: AddSeats, db: Session = Depends(database)):
     )
     if event is None:
         raise HTTPException(404, "Event not found.")
+    settle(db, event, utc_now())  # new seats are offered to the waitlist first
     db.commit()
+    attach_held(db, [event], utc_now())
     return event
 
 

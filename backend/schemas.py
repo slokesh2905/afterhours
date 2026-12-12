@@ -79,6 +79,8 @@ class EventView(BaseModel):
     starts_at: UtcOutput
     price_paise: int
     seats_available: int
+    # Seats currently set aside by unexpired holds and offers. Bookable now = available - held.
+    seats_held: int = 0
     image_url: str
     description: str
 
@@ -91,6 +93,10 @@ class Reserve(Input):
     tickets: Quantity
 
 
+class WaitlistJoin(Input):
+    tickets: Quantity = 1
+
+
 class BookingView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -101,3 +107,11 @@ class BookingView(BaseModel):
     total_price_paise: int
     booked_at: UtcOutput
     status: Literal["confirmed", "cancelled"]
+
+
+class HoldView(BaseModel):
+    event: EventView
+    tickets: int
+    total_price_paise: int
+    kind: Literal["checkout", "offer"]
+    expires_at: UtcOutput

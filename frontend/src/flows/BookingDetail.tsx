@@ -5,7 +5,8 @@ import { EventPhoto, eventDate, useClock, type SaveProps } from '../EventCatalog
 import { bookingLabel, countdown, dateLabel, priceLabel, urgency } from '../discovery'
 import type { EventItem, Session } from '../types'
 import { Button, Chip, EmptyState, Skeleton, StatTile, Stepper, cardClass, darkButton, errorClass, pageWidth, primary, secondary } from '../ui'
-import { ApiError, errorMessage, eventDetail, joinWaitlist, leaveWaitlist, myWaitlist, request, type Booking, type WaitlistEntry } from './api'
+import { ApiError, errorMessage, eventDetail, joinWaitlist, leaveWaitlist, myHolds, myWaitlist, placeHold, releaseHold, request, type Booking, type Hold, type WaitlistEntry } from './api'
+import { bookableSeats, clockLabel, secondsLeft, ticketLimit } from './tickets'
 
 export type SignIn = (state?: { quantity?: number }) => void
 
@@ -15,10 +16,11 @@ export function BookingDetail({ session, onAuth, notify, ...save }: { session: S
   const location = useLocation()
   const [event, setEvent] = useState<EventItem | null>(null)
   const [entry, setEntry] = useState<WaitlistEntry | null>(null)
+  const [hold, setHold] = useState<Hold | null>(null)
   const [quantity, setQuantity] = useState(() => Number(location.state?.quantity) || 1)
   const [error, setError] = useState('')
   const [fetchError, setFetchError] = useState('')
-  const [busy, setBusy] = useState<'booking' | 'waitlist' | null>(null)
+  const [busy, setBusy] = useState<'booking' | 'waitlist' | 'hold' | null>(null)
   const waitlistRequest = useRef<AbortController | null>(null)
   const [loading, setLoading] = useState(true)
   const [unknownResult, setUnknownResult] = useState(false)
@@ -31,27 +33,70 @@ export function BookingDetail({ session, onAuth, notify, ...save }: { session: S
   useEffect(() => {
     const controller = new AbortController()
     setFetchError('')
-    if (!token) setEntry(null)
-    Promise.all([eventDetail(id, controller.signal), token ? myWaitlist(token, controller.signal) : []])
-      .then(([item, entries]) => {
+    if (!token) { setEntry(null); setHold(null) }
+    Promise.all([eventDetail(id, controller.signal), token ? myWaitlist(token, controller.signal) : [], token ? myHolds(token, controller.signal) : []])
+      .then(([item, entries, holds]) => {
         if (controller.signal.aborted) return
         setEvent(item)
         setEntry(entries.find(row => row.event.id === item.id) || null)
+        setHold(holds.find(row => row.event.id === item.id) || null)
       })
       .catch(err => { if (!controller.signal.aborted) setFetchError(errorMessage(err)) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [id, token, revision])
 
+  const left = hold ? secondsLeft(hold.expires_at, now) : 0
+  const lapsed = Boolean(hold) && left === 0
+  useEffect(() => {
+    if (!lapsed) return
+    // The server has already released the seats; drop the stale hold and show the real stock.
+    setHold(null)
+    setRevision(n => n + 1)
+    notify('Your seats were released because the time ran out.')
+  }, [lapsed])
+
   if (!event) return <div className={pageWidth + ' py-10'}>{loading ? <Skeleton label="Loading event" className="h-80"/> :
     <EmptyState title="Event unavailable"><p role="alert">{fetchError}</p><Link to="/" className={secondary}>All events</Link><Button onClick={() => { setLoading(true); setRevision(n => n + 1) }}>Try again</Button></EmptyState>}</div>
 
   const item = event
-  const status = bookingLabel(item, now)
+  const own = hold && !lapsed ? hold.tickets : 0
+  const status = bookingLabel(item, now, own)
   const open = status === 'Book'
-  const count = Math.min(quantity, Math.max(item.seats_available, 1))
+  const bookable = bookableSeats(item, own)
+  // With a hold or an offer the ticket count is fixed; choosing again means releasing it first.
+  const limit = ticketLimit(item, own)
+  const count = hold && !lapsed ? hold.tickets : Math.min(quantity, limit)
+  const queuing = !open && !entry && (status === 'Sold out' || status === 'On hold')
   const saved = save.savedIds.has(item.id)
-  const low = open && urgency(item.seats_available)
+  const low = open && urgency(bookable)
+
+  async function reserve() {
+    if (!token) return onAuth({ quantity: count })
+    if (busy || !open) return
+    setBusy('hold')
+    setError('')
+    try {
+      const placed = await placeHold(item.id, count, token)
+      setHold(placed)
+      setEvent(placed.event) // fresh stock, including the seats this hold now sets aside
+    }
+    catch (err) { setError(errorMessage(err)); setRevision(n => n + 1) }
+    finally { setBusy(null) }
+  }
+
+  async function releaseSeats() {
+    if (!token || busy) return
+    setBusy('hold')
+    setError('')
+    try {
+      await releaseHold(item.id, token)
+      setHold(null)
+      setRevision(n => n + 1)
+      notify('Seats released.')
+    } catch (err) { setError(errorMessage(err)) }
+    finally { setBusy(null) }
+  }
 
   async function book() {
     if (!token) return onAuth({ quantity: count })
@@ -78,7 +123,7 @@ export function BookingDetail({ session, onAuth, notify, ...save }: { session: S
     setError('')
     try {
       if (entry) await leaveWaitlist(item.id, token)
-      else await joinWaitlist(item.id, token)
+      else await joinWaitlist(item.id, token, count)
       if (controller.signal.aborted) return
       const rows = await myWaitlist(token, controller.signal)
       if (controller.signal.aborted) return
@@ -118,18 +163,23 @@ export function BookingDetail({ session, onAuth, notify, ...save }: { session: S
         <p className="text-body-sm text-fg-muted">Price per ticket</p>
         <p className="mt-2 font-display text-display-md font-extrabold">{priceLabel(item.price_paise)}</p>
         <div className="my-5 flex items-center justify-between gap-3 border-y border-line py-5">
-          <div><p className="font-semibold">Tickets</p><p className="text-body-sm text-fg-muted">{status === 'Started' ? 'Event has started' : item.seats_available + ' seats left'}</p>{low && <Chip tone="urgent">{low}</Chip>}</div>
-          <Stepper value={count} max={item.seats_available} onChange={setQuantity} disabled={Boolean(busy) || !open}/>
+          <div><p className="font-semibold">Tickets</p><p className="text-body-sm text-fg-muted">{status === 'Started' ? 'Event has started' : status === 'On hold' ? 'All remaining seats are on hold' : bookable + ' seats left'}</p>{low && <Chip tone="urgent">{low}</Chip>}</div>
+          <Stepper value={count} max={limit} onChange={setQuantity} disabled={Boolean(busy) || status === 'Started' || own > 0 || Boolean(entry)}/>
         </div>
-        {entry && status !== 'Started' && <div className="mb-4 bg-surface-sunken p-3 text-body-sm"><strong>{open ? 'Seats are back' : 'You’re on the waitlist'}</strong><p>Position {entry.position} · Seats are booked in order of purchase.</p></div>}
+        {queuing && <p className="mb-4 text-body-sm text-fg-muted">Choose how many tickets to queue for. When seats free up you get first claim, in queue order.</p>}
+        {hold && !lapsed && <div className="mb-4 border border-line bg-surface-sunken p-3 text-body-sm" role="status">
+          <strong>{hold.kind === 'offer' ? 'Seats reserved for you from the waitlist' : 'Seats held for you'}</strong>
+          <p>{hold.tickets} {hold.tickets === 1 ? 'ticket' : 'tickets'} · <span className="font-bold tabular-nums">{clockLabel(left)}</span> left to confirm</p></div>}
+        {entry && !hold && status !== 'Started' && <div className="mb-4 bg-surface-sunken p-3 text-body-sm"><strong>{open ? 'Seats are back' : 'You’re on the waitlist'}</strong><p>Position {entry.position} · {entry.tickets} {entry.tickets === 1 ? 'ticket' : 'tickets'} · Freed seats are offered in queue order, then opened to everyone.</p></div>}
         {open && <p className="af-total mb-4 flex items-baseline justify-between gap-3 font-semibold">Total <strong className="font-display text-display-md">{priceLabel(count * item.price_paise)}</strong></p>}
         {(error || fetchError) && <p role="alert" className={errorClass + ' mb-3'}>{error || fetchError}</p>}
         {unknownResult ? <Link to="/bookings" className={primary + ' w-full'}>Check my bookings</Link> :
-          <Button variant={session && open ? 'primary' : 'secondary'} className="min-h-14 w-full" disabled={Boolean(busy) || !open} onClick={book}>
-            {open && !session && <LockKeyhole size={16}/>} {busy === 'booking' ? 'Confirming…' : status === 'Started' ? 'Event has started' : status === 'Sold out' ? 'Sold out' : session ? 'Confirm booking' : 'Sign in to book'}
+          <Button variant={session && open ? 'primary' : 'secondary'} className="min-h-14 w-full" disabled={Boolean(busy) || !open} onClick={hold ? book : reserve}>
+            {open && !session && <LockKeyhole size={16}/>} {busy === 'booking' ? 'Confirming…' : busy === 'hold' ? 'Reserving…' : status === 'Started' ? 'Event has started' : status === 'Sold out' ? 'Sold out' : status === 'On hold' ? 'All seats on hold' : !session ? 'Sign in to book' : hold ? 'Confirm booking' : 'Reserve seats'}
           </Button>}
-        {status !== 'Started' && (status === 'Sold out' || entry) && <Button variant="secondary" className="mt-2 w-full" disabled={Boolean(busy)} onClick={changeWaitlist}>{entry ? 'Leave waitlist' : 'Join waitlist'}</Button>}
-        <p className="mt-3 text-center text-body-sm text-fg-subtle">No payment needed. Booking reserves your seats.</p>
+        {hold && hold.kind === 'checkout' && !lapsed && <Button variant="secondary" className="mt-2 w-full" disabled={Boolean(busy)} onClick={releaseSeats}>Release seats</Button>}
+        {status !== 'Started' && (status === 'Sold out' || status === 'On hold' || entry) && !hold && <Button variant="secondary" className="mt-2 w-full" disabled={Boolean(busy)} onClick={changeWaitlist}>{entry ? 'Leave waitlist' : 'Join waitlist'}</Button>}
+        <p className="mt-3 text-center text-body-sm text-fg-subtle">No payment needed. Reserving holds your seats for a few minutes while you confirm.</p>
       </aside>
       <section className="min-w-0 lg:order-1">
         <h2 className="font-display text-display-md font-extrabold uppercase">About this event</h2>
@@ -138,7 +188,7 @@ export function BookingDetail({ session, onAuth, notify, ...save }: { session: S
           <StatTile label="Date" value={dateLabel(item.starts_at, { weekday: 'long', day: 'numeric', month: 'long' })} detail={dateLabel(item.starts_at, { year: 'numeric' })}/>
           <StatTile label="Start time" value={dateLabel(item.starts_at, { hour: 'numeric', minute: '2-digit' })} detail="India Standard Time"/>
           <StatTile label="Entry" value={priceLabel(item.price_paise)}/>
-          <StatTile label="Availability" value={open ? item.seats_available + ' seats left' : status}/>
+          <StatTile label="Availability" value={open ? bookable + ' seats left' : status}/>
         </div>
         <h2 className="mb-4 mt-12 font-display text-display-md font-extrabold uppercase">Venue</h2>
         <div className={cardClass + ' grid overflow-hidden sm:grid-cols-2'}>

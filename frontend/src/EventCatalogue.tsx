@@ -52,7 +52,7 @@ export function Spotlight({ events, now }: { events: EventItem[]; now: number })
     </div>
     <div className="mt-6 flex flex-wrap items-center gap-4">
       {status === 'Book' ? <Link className={primary + ' min-h-14 px-6 sm:px-8'} to={'/events/' + event.id}>Book tickets</Link> :
-        <div className="grid gap-2"><Button variant="dark" disabled>{status}</Button>{status === 'Sold out' && <Link className={darkButton} to={'/events/' + event.id}>Join waitlist</Link>}</div>}
+        <div className="grid gap-2"><Button variant="dark" disabled>{status}</Button>{(status === 'Sold out' || status === 'On hold') && <Link className={darkButton} to={'/events/' + event.id}>Join waitlist</Link>}</div>}
       <span>From <strong className="font-display text-display-xs">{priceLabel(event.price_paise)}</strong></span>
     </div>
     {picks.length > 1 && <div className="mt-6 grid grid-cols-3 gap-4 border-white/20 sm:gap-6">{picks.map((pick, position) =>
@@ -100,7 +100,7 @@ export function EventCard({ event, now, savedIds, pendingSaves, onSave }: { even
       <div className="mt-4 flex items-start justify-between gap-2 border-t border-white/20 pt-4">
         <div><strong className="font-display text-display-sm">{priceLabel(event.price_paise)}</strong>{event.price_paise > 0 && <p className="text-caption text-white/70">per ticket</p>}</div>
         <div className="grid justify-items-end gap-2"><Button variant={status === 'Book' ? 'primary' : 'dark'} disabled={status !== 'Book'} aria-label={status + ' ' + event.name} onClick={() => navigate(path)}>{status}</Button>
-          {status === 'Sold out' && <Link className={darkButton} to={path}>Join waitlist</Link>}</div>
+          {(status === 'Sold out' || status === 'On hold') && <Link className={darkButton} to={path}>Join waitlist</Link>}</div>
       </div>
     </div>
   </article>

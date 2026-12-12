@@ -216,7 +216,7 @@ function Shell() {
         </NavLink>)}
     </nav>}
     {!authPage && <footer className="border-t border-line"><div className={pageWidth + ' flex flex-wrap items-center justify-between gap-5 py-9'}>
-      <Brand/><p className="max-w-md text-body-sm text-fg-muted">Reservations only. Your seats are held the moment you book.</p>
+      <Brand/><p className="max-w-md text-body-sm text-fg-muted">Reservations only. Reserve seats to hold them for a few minutes, then confirm.</p>
       <span className="text-body-sm text-fg-muted">Bengaluru · All times IST</span>
     </div></footer>}
     {toast && <Toast onClose={() => setToast('')}>{toast}</Toast>}
