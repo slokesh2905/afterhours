@@ -1,5 +1,36 @@
 # Assessment chat history
 
-Before submission, place the complete original AI chat export(s) or assessment-authorized public share link(s) in this directory. Include the brainstorming and implementation conversations. Keep the source format and wording. The assessment permits redacting credentials, personal information and local file paths.
+The files below are the original session records, exactly as each tool saved them. They have not been summarised, edited or converted. Each session's date and time is in its file name (local time, UTC+05:30).
 
-The project README documents the role of AI. This file records where the original histories belong. The final export can include the handoff at the end of the development conversation.
+## Redactions
+
+As the assessment allows, personal information and local file paths were replaced in place. Email addresses became `[redacted-email]`, the applicant's name became `[redacted-name]`, a university domain became `[redacted-domain]`, and the Windows account name inside paths and listings became `[redacted-user]`. Nothing else was changed, and every line is still valid JSON.
+
+## OpenAI Codex (`codex/`)
+
+Original build of the app, December 10, and the v2 implementation, December 12. Codex saves each session as a `.jsonl` file.
+
+| File | Notes |
+| --- | --- |
+| `rollout-2026-12-10T22-41-55-…-aee9-….jsonl` | Main session. Begins with the assessment brief |
+| `rollout-2026-12-10T22-46-18-…-affa-….jsonl` | Main session. Begins with the assessment brief |
+| `rollout-2026-12-10T22-46-30-…-dfbb-….jsonl` | Main session. Begins with the assessment brief |
+| `rollout-2026-12-10T22-46-37-…-fc67-….jsonl` | Main session. Begins with the assessment brief |
+| `rollout-2026-12-10T22-46-12-…-9a8a-….jsonl` | Codex review session for another session's actions |
+| `rollout-2026-12-10T22-46-18-…-b080-….jsonl` | Codex review session for another session's actions |
+| `rollout-2026-12-10T22-46-30-…-e00d-….jsonl` | Codex review session for another session's actions |
+| `rollout-2026-12-10T22-46-37-…-fcc4-….jsonl` | Codex review session for another session's actions |
+| `rollout-2026-12-12T18-15-37-…-9700-….jsonl` | Session started in this repository on December 12 |
+| `rollout-2026-12-12T21-04-16-…-fe39-….jsonl` | v2 implementation session. Begins with the v2 plan |
+
+## Claude Code (`claude-code/`)
+
+Brainstorming, planning, verification and documentation for v2. Claude Code saves each session as a `.jsonl` file.
+
+| File | Notes |
+| --- | --- |
+| `a74c9357-adcd-4cf4-bfe4-af4fd37d075d.jsonl` | Planning and verification session for v2 |
+
+## Claude Design
+
+The Claude Design conversation that produced the redesign boards is not included yet. Add its export or public share link here before submitting.
