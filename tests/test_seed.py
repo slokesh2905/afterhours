@@ -10,3 +10,4 @@ def test_programme_opens_in_the_future_with_unique_event_codes():
     assert len({event["code"] for event in events}) == len(events)
     assert all(event["starts_at"] > now for event in events)
     assert {event["category"] for event in events} >= {"Music", "Art", "Comedy"}
+    assert any(event["seats_available"] == 0 for event in events)

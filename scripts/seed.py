@@ -20,6 +20,8 @@ LISTINGS = [
      "An intimate new play follows two neighbours through a single night in the city. Performed in English."),
     ("AH-COURT", "Full Court Sundays", "Northside Courts, Hebbal", "Sport", 8, 8, 250, 40, "sport",
      "A morning of three-on-three hoops with mixed teams, warm-up drills and a courtside breakfast."),
+    ("AH-LATE", "Last Set at The Signal Room", "The Signal Room, Indiranagar", "Music", 9, 21, 599, 0, "music",
+     "A late set from three local selectors, from downtempo grooves to house."),
 ]
 
 
