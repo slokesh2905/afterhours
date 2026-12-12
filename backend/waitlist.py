@@ -4,7 +4,6 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from .database import database
-from .events import get_event
 from .holds import held_by_others, held_totals, lock_event, settle, settle_events
 from .models import Event, SeatHold, User, WaitlistEntry
 from .schemas import EventView, UtcOutput, WaitlistJoin, as_utc

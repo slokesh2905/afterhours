@@ -4,7 +4,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 from test_bookings import cancel, event, reserve  # noqa: F401
 from test_holds import hold
-from test_offers import expire, join, offers, sold_out_with_queue
+from test_offers import expire, offers, sold_out_with_queue
 
 from backend.database import ensure_columns
 from backend.models import WaitlistEntry
