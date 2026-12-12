@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { bookableSeats, canBook, canCancel, changedDetails, clockLabel, datetimeInBengaluru, fromBengaluruTime, rupeesToPaise, secondsLeft } from './tickets.ts'
+import { WAITLIST_MAX, bookableSeats, canBook, canCancel, changedDetails, clockLabel, datetimeInBengaluru, fromBengaluruTime, rupeesToPaise, secondsLeft, ticketLimit } from './tickets.ts'
 
 const startsAt = '2027-03-01T10:30:00Z'
 const event = { starts_at: startsAt, seats_available: 2 }
@@ -60,4 +60,12 @@ test('a hold countdown rounds up, never goes negative and reads as m:ss', () => 
   assert.equal(clockLabel(247), '4:07')
   assert.equal(clockLabel(0), '0:00')
   assert.equal(clockLabel(600), '10:00')
+})
+
+test('the ticket chooser follows bookable seats, and opens up to a cap when you can only queue', () => {
+  assert.equal(WAITLIST_MAX, 10)
+  assert.equal(ticketLimit({ seats_available: 3 }), 3)
+  assert.equal(ticketLimit({ seats_available: 0 }), WAITLIST_MAX)
+  assert.equal(ticketLimit({ seats_available: 2, seats_held: 2 }), WAITLIST_MAX)
+  assert.equal(ticketLimit({ seats_available: 2, seats_held: 2 }, 2), 2)
 })

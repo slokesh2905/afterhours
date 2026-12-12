@@ -1,6 +1,7 @@
 """Browser acceptance check against a disposable database and the built SPA."""
 import argparse
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -112,8 +113,12 @@ def exercise(browser, url, password, capture, visual_dir):
     snapshot(page, "saved", visual_dir)
     link(page, "After Dark").click()
     button(page, "Add one ticket").click()
+    seats_left = page.locator("aside").get_by_text(re.compile(r"^\d+ seats left$"))
+    stock = seats_left.inner_text()
     button(page, "Reserve seats").click()
     expect(page.get_by_text("Seats held for you", exact=True)).to_be_visible()
+    # Holding does not change stock, so the panel must still show the same count.
+    expect(seats_left).to_have_text(stock)
     button(page, "Confirm booking").click()
     expect(page.get_by_text("Your booking is confirmed.")).to_be_visible()
     # The earlier save toast should have timed out so it is not captured in the receipt image.
