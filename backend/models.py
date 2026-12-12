@@ -80,6 +80,8 @@ class WaitlistEntry(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
+    # How many tickets this person wants; the size of the offer they receive.
+    tickets: Mapped[int] = mapped_column(default=1, server_default="1")
 
 
 class SeatHold(Base):

@@ -9,12 +9,12 @@ the one it is allowed to act on (SQLite only opens a transaction on the first wr
 import os
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from .database import database
-from .models import Event, SeatHold, User
+from .models import Event, SeatHold, User, WaitlistEntry
 from .schemas import HoldView, Reserve, as_utc
 from .security import current_user, utc_now
 
@@ -56,6 +56,43 @@ def held_by_others(db: Session, event_id: int, user_id: int, now: datetime) -> i
     )
 
 
+def settle(db: Session, event, now: datetime) -> None:
+    """Bring an event's holds and waitlist up to date. Call after ``lock_event``.
+
+    ``event`` is anything with ``id``, ``seats_available`` and ``starts_at`` (the locked row
+    or the Event itself). Expired holds are deleted, people whose offer lapsed leave the
+    queue, and any seats nobody holds are offered to the queue in order.
+    """
+    lapsed = select(SeatHold.user_id).where(
+        SeatHold.event_id == event.id, SeatHold.kind == "offer", SeatHold.expires_at <= now
+    )
+    db.execute(delete(WaitlistEntry).where(
+        WaitlistEntry.event_id == event.id, WaitlistEntry.user_id.in_(lapsed)
+    ))
+    db.execute(delete(SeatHold).where(SeatHold.event_id == event.id, SeatHold.expires_at <= now))
+    if as_utc(event.starts_at) <= now:
+        return
+    held = db.scalar(select(func.coalesce(func.sum(SeatHold.tickets), 0)).where(SeatHold.event_id == event.id))
+    free = event.seats_available - held
+    if free <= 0:
+        return
+    holders = select(SeatHold.user_id).where(SeatHold.event_id == event.id)
+    waiting = db.scalars(
+        select(WaitlistEntry)
+        .where(WaitlistEntry.event_id == event.id, WaitlistEntry.user_id.not_in(holders))
+        .order_by(WaitlistEntry.id)
+    ).all()
+    for entry in waiting:
+        tickets = min(entry.tickets, free)
+        db.add(SeatHold(
+            event_id=event.id, user_id=entry.user_id, tickets=tickets, kind="offer",
+            expires_at=expiry("offer", event.starts_at, now),
+        ))
+        free -= tickets
+        if free == 0:
+            break
+
+
 def shortage(seats_available: int, held_others: int) -> HTTPException:
     """The 409 for a request that does not fit, quoting what this caller can actually book."""
     bookable = max(seats_available - held_others, 0)
@@ -71,15 +108,35 @@ def require_future(starts_at: datetime, now: datetime) -> None:
         raise HTTPException(409, "This event has already started.")
 
 
+def hold_view(event: Event, row: SeatHold) -> dict:
+    return dict(
+        event=event, tickets=row.tickets, kind=row.kind, expires_at=row.expires_at,
+        total_price_paise=event.price_paise * row.tickets,
+    )
+
+
 @router.post("/events/{event_id}/hold", response_model=HoldView, status_code=201)
-def hold(event_id: int, body: Reserve, user: User = Depends(current_user), db: Session = Depends(database)):
+def hold(
+    event_id: int, body: Reserve, response: Response,
+    user: User = Depends(current_user), db: Session = Depends(database),
+):
     now = utc_now()
     locked = lock_event(db, event_id)
     if locked is None:
         raise HTTPException(404, "Event not found.")
     require_future(locked.starts_at, now)
+    settle(db, locked, now)
+    offer = db.scalar(select(SeatHold).where(
+        SeatHold.event_id == event_id, SeatHold.user_id == user.id, SeatHold.kind == "offer"
+    ))
+    if offer is not None:
+        # An offer is already a hold with its own clock; checking out simply uses it.
+        db.commit()
+        response.status_code = 200
+        return hold_view(db.get(Event, event_id), offer)
     others = held_by_others(db, event_id, user.id, now)
     if body.tickets > locked.seats_available - others:
+        db.commit()  # keep what settle just did even though we refuse
         raise shortage(locked.seats_available, others)
     # One hold per user per event: a new request replaces the old one.
     db.execute(delete(SeatHold).where(SeatHold.event_id == event_id, SeatHold.user_id == user.id))
@@ -89,16 +146,14 @@ def hold(event_id: int, body: Reserve, user: User = Depends(current_user), db: S
     )
     db.add(row)
     db.commit()
-    event = db.get(Event, event_id)
-    return dict(
-        event=event, tickets=row.tickets, kind=row.kind, expires_at=row.expires_at,
-        total_price_paise=event.price_paise * row.tickets,
-    )
+    return hold_view(db.get(Event, event_id), row)
 
 
 @router.delete("/events/{event_id}/hold", status_code=204)
 def release(event_id: int, user: User = Depends(current_user), db: Session = Depends(database)):
-    if lock_event(db, event_id) is None:
+    locked = lock_event(db, event_id)
+    if locked is None:
         raise HTTPException(404, "Event not found.")
     db.execute(delete(SeatHold).where(SeatHold.event_id == event_id, SeatHold.user_id == user.id))
+    settle(db, locked, utc_now())  # released seats go to the queue before the public
     db.commit()

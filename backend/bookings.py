@@ -3,7 +3,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from .database import database
-from .holds import held_by_others, lock_event, require_future, shortage
+from .holds import held_by_others, lock_event, require_future, settle, shortage
 from .models import Booking, Event, SeatHold, User, WaitlistEntry
 from .schemas import BookingView, Reserve, as_utc
 from .security import current_user, utc_now
@@ -30,6 +30,7 @@ def book(
     if locked is None:
         raise HTTPException(404, "Event not found.")
     require_future(locked.starts_at, now)
+    settle(db, locked, now)
     others = held_by_others(db, event_id, user.id, now)
     event = db.scalar(
         update(Event)
@@ -38,6 +39,7 @@ def book(
         .returning(Event)
     )
     if event is None:
+        db.commit()  # keep what settle just did (lapsed holds, new offers) even though we refuse
         raise shortage(locked.seats_available, others)
     booking = Booking(
         user_id=user.id,
@@ -90,6 +92,7 @@ def cancel(booking_id: int, user: User = Depends(current_user), db: Session = De
         .returning(Event)
     )
     require_future_event(event)
+    settle(db, event, utc_now())  # freed seats are offered to the waitlist before the public
     booking.event = event
     db.commit()
     return booking
