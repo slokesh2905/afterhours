@@ -61,3 +61,14 @@ class Booking(Base):
     total_price_paise: Mapped[int] = mapped_column(BigInteger)
     booked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(16), default="confirmed")
+
+
+class SavedEvent(Base):
+    __tablename__ = "saved_events"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    event_id: Mapped[int] = mapped_column(
+        ForeignKey("events.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    saved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+

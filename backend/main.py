@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import auth, bookings, events
+from . import auth, bookings, events, saved
 from .database import application_engine
 from .models import Base
 
@@ -21,6 +21,7 @@ def create_app(database_url: str | None = None):
     api.include_router(auth.router)
     api.include_router(events.router)
     api.include_router(bookings.router)
+    api.include_router(saved.router)
     return api
 
 
