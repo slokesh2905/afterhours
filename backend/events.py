@@ -1,6 +1,7 @@
 from datetime import UTC, date, datetime, time
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -31,6 +32,7 @@ def date_bound(text: str, end: bool):
 @router.get("/events/search", dependencies=SIGNED_IN, response_model=list[EventView])
 @router.get("/events", dependencies=SIGNED_IN, response_model=list[EventView])
 def list_events(
+    response: Response,
     q: str = "",
     name: str = "",
     venue: str = "",
@@ -39,6 +41,9 @@ def list_events(
     date_to: str | None = None,
     min_price_paise: int | None = Query(None, ge=0),
     max_price_paise: int | None = Query(None, ge=0),
+    sort: Literal["date", "price_asc", "price_desc", "seats_left"] = "date",
+    limit: int | None = Query(None, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(database),
 ):
     query = select(Event).where(Event.starts_at > utc_now())
@@ -65,7 +70,15 @@ def list_events(
         query = query.where(Event.price_paise >= min_price_paise)
     if max_price_paise is not None:
         query = query.where(Event.price_paise <= max_price_paise)
-    return db.scalars(query.order_by(Event.starts_at, Event.id)).all()
+    order = {
+        "date": (),
+        "price_asc": (Event.price_paise.asc(),),
+        "price_desc": (Event.price_paise.desc(),),
+        "seats_left": (Event.seats_available.asc(),),
+    }
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    response.headers["X-Total-Count"] = str(total)
+    return db.scalars(query.order_by(*order[sort], Event.starts_at, Event.id).offset(offset).limit(limit)).all()
 
 
 def get_event(db: Session, event_id: int):
@@ -73,6 +86,11 @@ def get_event(db: Session, event_id: int):
     if event is None:
         raise HTTPException(404, "Event not found.")
     return event
+
+
+@router.get("/discover/{event_id}", response_model=EventView)
+def discover_detail(event_id: int, db: Session = Depends(database)):
+    return get_event(db, event_id)
 
 
 def save_event(db: Session):
