@@ -33,4 +33,8 @@ Brainstorming, planning, verification and documentation for v2. Claude Code save
 
 ## Claude Design
 
-The Claude Design conversation that produced the redesign boards is not included yet. Add its export or public share link here before submitting.
+The conversation that produced the redesign boards is a public share link rather than a saved file:
+
+[Claude Design conversation](https://claude.ai/share/03177d38-5859-474a-a5ad-a992ec13d084)
+
+The boards themselves are described in [docs/design](../docs/design/README.md).
