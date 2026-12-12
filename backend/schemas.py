@@ -101,3 +101,11 @@ class BookingView(BaseModel):
     total_price_paise: int
     booked_at: UtcOutput
     status: Literal["confirmed", "cancelled"]
+
+
+class HoldView(BaseModel):
+    event: EventView
+    tickets: int
+    total_price_paise: int
+    kind: Literal["checkout", "offer"]
+    expires_at: UtcOutput
