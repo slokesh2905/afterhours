@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { canBook, canCancel, changedDetails, datetimeInBengaluru, fromBengaluruTime, rupeesToPaise } from './tickets.ts'
+import { bookableSeats, canBook, canCancel, changedDetails, clockLabel, datetimeInBengaluru, fromBengaluruTime, rupeesToPaise, secondsLeft } from './tickets.ts'
 
 const startsAt = '2027-03-01T10:30:00Z'
 const event = { starts_at: startsAt, seats_available: 2 }
@@ -36,4 +36,28 @@ test('editing only the venue preserves newer inventory, title, and sub-minute st
   const original = { name: 'Print Club', venue: 'Studio A', starts_at: '2027-03-01T10:30:12.345Z' }
   const form = { ...original, venue: 'Studio B', starts_at: '2027-03-01T10:30:00.000Z' }
   assert.deepEqual(changedDetails(original, form), { venue: 'Studio B' })
+})
+
+test('seats other people are holding cannot be booked, but your own hold or offer always can', () => {
+  assert.equal(bookableSeats({ seats_available: 2 }), 2)
+  assert.equal(bookableSeats({ seats_available: 2, seats_held: 2 }), 0)
+  assert.equal(bookableSeats({ seats_available: 2, seats_held: 2 }, 2), 2)
+  assert.equal(bookableSeats({ seats_available: 3, seats_held: 2 }, 1), 2)
+  assert.equal(bookableSeats({ seats_available: 1, seats_held: 3 }), 0)
+})
+
+test('the Book button follows what this person can book, not raw stock', () => {
+  const held = { ...event, seats_held: 2 }
+  assert.equal(canBook(held, before), false)
+  assert.equal(canBook(held, before, 2), true)
+  assert.equal(canBook(held, before + 1, 2), false)
+})
+
+test('a hold countdown rounds up, never goes negative and reads as m:ss', () => {
+  const now = 1_000_000
+  assert.equal(secondsLeft(new Date(now + 90_500).toISOString(), now), 91)
+  assert.equal(secondsLeft(new Date(now - 5).toISOString(), now), 0)
+  assert.equal(clockLabel(247), '4:07')
+  assert.equal(clockLabel(0), '0:00')
+  assert.equal(clockLabel(600), '10:00')
 })
