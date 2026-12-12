@@ -4,6 +4,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 from test_bookings import cancel, event, reserve  # noqa: F401
 from test_holds import hold
+from test_offers import expire, join, offers, sold_out_with_queue
 
 from backend.database import ensure_columns
 from backend.models import WaitlistEntry
@@ -28,7 +29,7 @@ def test_waitlist_requires_a_future_sold_out_event(client, account, admin, event
     assert started.status_code == 409 and "already started" in started.json()["detail"]
 
 
-def test_positions_and_cancel_returns_inventory_without_auto_promotion(client, account, event):
+def test_positions_then_cancel_returns_inventory_and_offers_each_person_their_seats(client, account, event):
     buyer = account()
     booking = reserve(client, event, buyer, 3).json()
     people = [account(f"guest{i}@example.com") for i in range(3)]
@@ -39,12 +40,15 @@ def test_positions_and_cancel_returns_inventory_without_auto_promotion(client, a
         assert duplicate.status_code == 409 and "already on the waitlist" in duplicate.json()["detail"]
         [entry] = client.get("/api/waitlist/me", headers=person).json()
         assert (entry["position"], entry["waiting"], entry["seats_back"]) == (position, True, False)
+        assert (entry["tickets"], entry["offer"]) == (1, None)
         assert entry["event"]["id"] == event["id"]
     assert cancel(client, booking, buyer).json()["event"]["seats_available"] == 3
     for person in people:
         [entry] = client.get("/api/waitlist/me", headers=person).json()
         assert (entry["waiting"], entry["seats_back"], entry["event"]["seats_available"]) == (False, True, 3)
-        assert client.get("/api/bookings/me", headers=person).json() == []
+        assert entry["offer"]["tickets"] == 1
+        assert timedelta(seconds=590) < datetime.fromisoformat(entry["offer"]["expires_at"]) - datetime.now(UTC) <= timedelta(seconds=600)
+        assert client.get("/api/bookings/me", headers=person).json() == []  # an offer is not a booking
     assert client.delete(path, headers=people[0]).status_code == 204
     assert client.delete(path, headers=people[0]).status_code == 204
     assert client.get("/api/waitlist/me", headers=people[1]).json()[0]["position"] == 1
@@ -106,3 +110,19 @@ def test_old_waitlist_table_gains_a_tickets_column_exactly_once(tmp_path):
     ensure_columns(engine)  # safe to run on every startup
     with engine.connect() as connection:
         assert connection.execute(text("SELECT tickets FROM waitlist_entries")).scalars().all() == [1]
+
+
+def test_reading_the_waitlist_passes_a_lapsed_offer_to_the_next_person(client, account, event):
+    buyer, booking, people = sold_out_with_queue(client, account, event, waiting=4)
+    cancel(client, booking, buyer)
+    expire(client, "w0@example.com")
+    assert client.get("/api/waitlist/me", headers=people["w1@example.com"]).status_code == 200
+    assert client.get("/api/waitlist/me", headers=people["w0@example.com"]).json() == []
+    assert [email for email, *_ in offers(client)] == ["w1@example.com", "w2@example.com", "w3@example.com"]
+
+
+def test_leaving_the_waitlist_releases_your_offer_to_the_next_person(client, account, event):
+    buyer, booking, people = sold_out_with_queue(client, account, event, waiting=4)
+    cancel(client, booking, buyer)
+    assert client.delete(entry_path(event), headers=people["w0@example.com"]).status_code == 204
+    assert [email for email, *_ in offers(client)] == ["w1@example.com", "w2@example.com", "w3@example.com"]

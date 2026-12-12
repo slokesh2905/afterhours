@@ -111,3 +111,24 @@ def test_book_consumes_the_buyers_own_hold(client, account, event):
 def test_book_without_a_hold_still_works_around_other_holds(client, account, event):
     assert hold(client, event, account(), 1).status_code == 201
     assert reserve(client, event, account("other@example.com"), 2).status_code == 201
+
+
+def test_event_views_report_how_many_seats_are_held(client, account, event):
+    assert hold(client, event, account(), 2).status_code == 201
+    [listed] = client.get("/api/discover").json()
+    assert (listed["seats_available"], listed["seats_held"]) == (3, 2)
+    assert client.get(f"/api/discover/{event['id']}").json()["seats_held"] == 2
+    expire_holds(client)
+    assert client.get(f"/api/discover/{event['id']}").json()["seats_held"] == 0
+
+
+def test_holds_me_lists_only_active_holds(client, account, event):
+    owner = account()
+    assert client.get("/api/holds/me").status_code == 401
+    assert client.get("/api/holds/me", headers=owner).json() == []
+    hold(client, event, owner, 2)
+    [mine] = client.get("/api/holds/me", headers=owner).json()
+    assert (mine["event"]["id"], mine["tickets"], mine["kind"], mine["total_price_paise"]) == (event["id"], 2, "checkout", 100000)
+    assert client.get("/api/holds/me", headers=account("other@example.com")).json() == []
+    expire_holds(client)
+    assert client.get("/api/holds/me", headers=owner).json() == []
