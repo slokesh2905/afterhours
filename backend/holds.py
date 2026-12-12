@@ -93,6 +93,36 @@ def settle(db: Session, event, now: datetime) -> None:
             break
 
 
+def held_totals(db: Session, event_ids, now: datetime) -> dict[int, int]:
+    rows = db.execute(
+        select(SeatHold.event_id, func.sum(SeatHold.tickets))
+        .where(SeatHold.event_id.in_(list(event_ids)), SeatHold.expires_at > now)
+        .group_by(SeatHold.event_id)
+    )
+    return {event_id: int(total) for event_id, total in rows}
+
+
+def attach_held(db: Session, events, now: datetime) -> None:
+    """Set ``seats_held`` on each event so EventView can report it (one query for the lot)."""
+    events = list(events)
+    totals = held_totals(db, [event.id for event in events], now)
+    for event in events:
+        event.seats_held = totals.get(event.id, 0)
+
+
+def settle_events(db: Session, event_ids, now: datetime) -> None:
+    """Settle several events, one transaction each.
+
+    Always in ascending id order and committing after each one, so two requests that touch
+    the same events can never wait on each other's locks in opposite order.
+    """
+    for event_id in sorted(set(event_ids)):
+        locked = lock_event(db, event_id)
+        if locked is not None:
+            settle(db, locked, now)
+        db.commit()
+
+
 def shortage(seats_available: int, held_others: int) -> HTTPException:
     """The 409 for a request that does not fit, quoting what this caller can actually book."""
     bookable = max(seats_available - held_others, 0)
@@ -108,7 +138,8 @@ def require_future(starts_at: datetime, now: datetime) -> None:
         raise HTTPException(409, "This event has already started.")
 
 
-def hold_view(event: Event, row: SeatHold) -> dict:
+def hold_view(db: Session, event: Event, row: SeatHold, now: datetime) -> dict:
+    attach_held(db, [event], now)
     return dict(
         event=event, tickets=row.tickets, kind=row.kind, expires_at=row.expires_at,
         total_price_paise=event.price_paise * row.tickets,
@@ -133,7 +164,7 @@ def hold(
         # An offer is already a hold with its own clock; checking out simply uses it.
         db.commit()
         response.status_code = 200
-        return hold_view(db.get(Event, event_id), offer)
+        return hold_view(db, db.get(Event, event_id), offer, now)
     others = held_by_others(db, event_id, user.id, now)
     if body.tickets > locked.seats_available - others:
         db.commit()  # keep what settle just did even though we refuse
@@ -146,7 +177,7 @@ def hold(
     )
     db.add(row)
     db.commit()
-    return hold_view(db.get(Event, event_id), row)
+    return hold_view(db, db.get(Event, event_id), row, now)
 
 
 @router.delete("/events/{event_id}/hold", status_code=204)
@@ -157,3 +188,16 @@ def release(event_id: int, user: User = Depends(current_user), db: Session = Dep
     db.execute(delete(SeatHold).where(SeatHold.event_id == event_id, SeatHold.user_id == user.id))
     settle(db, locked, utc_now())  # released seats go to the queue before the public
     db.commit()
+
+
+@router.get("/holds/me", response_model=list[HoldView])
+def mine(user: User = Depends(current_user), db: Session = Depends(database)):
+    now = utc_now()
+    # Reading settles first, so a lapsed offer is passed on rather than shown.
+    settle_events(db, db.scalars(select(SeatHold.event_id).where(SeatHold.user_id == user.id)).all(), now)
+    rows = db.execute(
+        select(SeatHold, Event).join(Event, Event.id == SeatHold.event_id)
+        .where(SeatHold.user_id == user.id, SeatHold.expires_at > now)
+        .order_by(SeatHold.expires_at, SeatHold.id)
+    ).all()
+    return [hold_view(db, event, row, now) for row, event in rows]

@@ -79,6 +79,8 @@ class EventView(BaseModel):
     starts_at: UtcOutput
     price_paise: int
     seats_available: int
+    # Seats currently set aside by unexpired holds and offers. Bookable now = available - held.
+    seats_held: int = 0
     image_url: str
     description: str
 
