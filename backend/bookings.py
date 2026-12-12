@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from .database import database
 from .events import get_event
-from .models import Booking, Event, User
+from .models import Booking, Event, User, WaitlistEntry
 from .schemas import BookingView, Reserve, as_utc
 from .security import current_user, utc_now
 
@@ -50,6 +50,9 @@ def book(
         booked_at=booked_at,
     )
     db.add(booking)
+    db.execute(delete(WaitlistEntry).where(
+        WaitlistEntry.event_id == event.id, WaitlistEntry.user_id == user.id
+    ))
     db.commit()
     return booking
 
