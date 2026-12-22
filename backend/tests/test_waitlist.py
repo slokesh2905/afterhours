@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
-from test_bookings import cancel, event, reserve  # noqa: F401
+from test_bookings import cancel, compete, event, reserve  # noqa: F401
 from test_holds import hold
 from test_offers import expire, offers, sold_out_with_queue
 
@@ -126,3 +126,14 @@ def test_leaving_the_waitlist_releases_your_offer_to_the_next_person(client, acc
     cancel(client, booking, buyer)
     assert client.delete(entry_path(event), headers=people["w0@example.com"]).status_code == 204
     assert [email for email, *_ in offers(client)] == ["w1@example.com", "w2@example.com", "w3@example.com"]
+
+
+def test_simultaneous_waitlist_joins_from_same_user_create_one_entry(client, account, admin, event):
+    attendee = account()
+    client.put(f"/api/events/{event['id']}", headers=admin, json={"seats_available": 0})
+    path = entry_path(event)
+    assert compete(
+        lambda: client.post(path, headers=attendee),
+        lambda: client.post(path, headers=attendee),
+    ) == [201, 409]
+    assert len(client.get("/api/waitlist/me", headers=attendee).json()) == 1

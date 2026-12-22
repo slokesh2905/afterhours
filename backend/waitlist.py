@@ -38,13 +38,14 @@ def join(
     if as_utc(locked.starts_at) <= now:
         raise HTTPException(409, "This event has already started.")
     settle(db, locked, now)
-    db.commit()  # keep what settle did, whatever we decide below
     # The queue opens only when nothing is bookable: sold out, or every remaining seat is held.
     if locked.seats_available - held_by_others(db, event_id, user.id, now) > 0:
+        db.commit()  # keep what settle did even though we refuse
         raise HTTPException(409, "Tickets are still available.")
     if db.scalar(select(WaitlistEntry.id).where(
         WaitlistEntry.event_id == event_id, WaitlistEntry.user_id == user.id
     )) is not None:
+        db.commit()  # keep what settle did even though we refuse
         raise HTTPException(409, "You are already on the waitlist.")
     db.add(WaitlistEntry(event_id=event_id, user_id=user.id, tickets=(body or WaitlistJoin()).tickets))
     db.commit()
